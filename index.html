@@ -1,21 +1,55 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta id="colorSchemeMeta" name="color-scheme" content="only light">
 <title>سیستم حضور و غیاب شنا</title>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>
+// جلوگیری از پرش تم هنگام لود
+(function(){
+  try {
+    var t = localStorage.getItem('swim_theme') || 'light';
+    document.documentElement.setAttribute('data-theme', t);
+    var m = document.getElementById('colorSchemeMeta');
+    if (m) m.setAttribute('content', t === 'dark' ? 'only dark' : 'only light');
+  } catch(e) {}
+})();
+</script>
 <style>
-:root{--primary:#0ea5e9;--secondary:#6366f1;--success:#10b981;--warning:#f59e0b;
-  --danger:#ef4444;--bg:#f8fafc;--surface:#fff;--border:#e2e8f0;
-  --text:#0f172a;--muted:#64748b;--radius:14px;}
+:root{
+  color-scheme: light;
+  --primary:#0ea5e9;--secondary:#6366f1;--success:#10b981;--warning:#f59e0b;
+  --danger:#ef4444;--bg:#f8fafc;--surface:#fff;--sub-bg:#f8fafc;--sub-hover:#f1f5f9;
+  --border:#e2e8f0;--text:#0f172a;--text-soft:#475569;--muted:#64748b;
+  --glass:rgba(255,255,255,.92);--glass-border:rgba(255,255,255,.7);
+  --chip-bg:rgba(15,23,42,.05);
+  --btn-ghost-bg:rgba(15,23,42,.06);--btn-ghost-hover:rgba(15,23,42,.12);
+  --input-bg:#fff;--input-alt:#f8fafc;
+  --chart-grid:#e2e8f0;--chart-axis:#cbd5e1;--chart-text:#64748b;--chart-label:#334155;
+  --shadow-sm:0 2px 10px rgba(15,23,42,.05);
+  --radius:14px;
+}
+html[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#0b1220;--surface:#151f32;--sub-bg:#1e293b;--sub-hover:#263449;
+  --border:#2b3a55;--text:#f1f5f9;--text-soft:#cbd5e1;--muted:#94a3b8;
+  --glass:rgba(21,31,50,.92);--glass-border:rgba(255,255,255,.08);
+  --chip-bg:rgba(255,255,255,.08);
+  --btn-ghost-bg:rgba(255,255,255,.08);--btn-ghost-hover:rgba(255,255,255,.14);
+  --input-bg:#0f172a;--input-alt:#1e293b;
+  --chart-grid:#2b3a55;--chart-axis:#475569;--chart-text:#94a3b8;--chart-label:#cbd5e1;
+  --shadow-sm:0 2px 12px rgba(0,0,0,.35);
+}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Vazirmatn',Tahoma,sans-serif;background:var(--bg);color:var(--text);
-  line-height:1.6;direction:rtl;-webkit-font-smoothing:antialiased;min-height:100vh}
+  line-height:1.6;direction:rtl;-webkit-font-smoothing:antialiased;min-height:100vh;transition:background .25s,color .25s}
 button{font-family:inherit;cursor:pointer;border:none;background:none}
 input,select,textarea{font-family:inherit}
 
-.bg-blobs{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.bg-blobs{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;transition:opacity .25s}
+html[data-theme="dark"] .bg-blobs{opacity:.35}
 .bg-blobs::before,.bg-blobs::after{content:'';position:absolute;border-radius:50%;
   filter:blur(80px);opacity:.45;animation:float 20s ease-in-out infinite}
 .bg-blobs::before{width:420px;height:420px;
@@ -25,8 +59,8 @@ input,select,textarea{font-family:inherit}
 @keyframes float{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-25px,25px) scale(1.08)}}
 
 .login-wrap{position:relative;z-index:1;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
-.login-card{background:rgba(255,255,255,.92);backdrop-filter:blur(20px);
-  border:1px solid rgba(255,255,255,.7);border-radius:24px;padding:38px 28px;
+.login-card{background:var(--glass);backdrop-filter:blur(20px);
+  border:1px solid var(--glass-border);border-radius:24px;padding:38px 28px;
   width:100%;max-width:420px;box-shadow:0 25px 50px rgba(15,23,42,.15)}
 .logo-badge{width:68px;height:68px;border-radius:20px;
   background:linear-gradient(135deg,#0ea5e9,#6366f1);display:flex;align-items:center;
@@ -38,7 +72,7 @@ input,select,textarea{font-family:inherit}
 .field-icon{position:absolute;top:50%;right:14px;transform:translateY(-50%);color:var(--muted)}
 .field-icon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
 .field input{width:100%;padding:13px 42px 13px 14px;border:1.5px solid var(--border);
-  border-radius:12px;font-size:14px;background:#fff;transition:all .2s}
+  border-radius:12px;font-size:14px;background:var(--input-bg);color:var(--text);transition:all .2s}
 .field input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 4px rgba(14,165,233,.12)}
 
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;
@@ -46,19 +80,23 @@ input,select,textarea{font-family:inherit}
 .btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
 .btn-primary{background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;box-shadow:0 4px 12px rgba(14,165,233,.3)}
 .btn-primary:hover{transform:translateY(-1px)}
-.btn-ghost{background:rgba(15,23,42,.06);color:var(--text)}
-.btn-ghost:hover{background:rgba(15,23,42,.12)}
+.btn-ghost{background:var(--btn-ghost-bg);color:var(--text)}
+.btn-ghost:hover{background:var(--btn-ghost-hover)}
 .btn-danger{background:rgba(239,68,68,.12);color:#dc2626}
+html[data-theme="dark"] .btn-danger{background:rgba(239,68,68,.18);color:#fca5a5}
 .btn-danger-solid{background:#ef4444;color:#fff}
 .btn-success{background:rgba(16,185,129,.14);color:#059669}
+html[data-theme="dark"] .btn-success{background:rgba(16,185,129,.2);color:#6ee7b7}
 .btn-warning{background:rgba(245,158,11,.15);color:#d97706}
+html[data-theme="dark"] .btn-warning{background:rgba(245,158,11,.2);color:#fcd34d}
 .btn-sm{padding:7px 11px;font-size:12px;border-radius:9px}
 .btn-block{width:100%;padding:13px;font-size:15px}
 .btn-icon{padding:8px;width:36px;height:36px;border-radius:10px}
 .login-error{color:#dc2626;font-size:13px;text-align:center;margin-top:10px;min-height:18px}
+html[data-theme="dark"] .login-error{color:#fca5a5}
 
 .app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
-.app-header{background:rgba(255,255,255,.92);backdrop-filter:blur(16px);
+.app-header{background:var(--glass);backdrop-filter:blur(16px);
   border-bottom:1px solid var(--border);padding:12px 20px;display:flex;
   align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
 .brand{display:flex;align-items:center;gap:10px}
@@ -68,7 +106,7 @@ input,select,textarea{font-family:inherit}
 .brand-text h2{font-size:14px;font-weight:700;line-height:1.2}
 .brand-text p{font-size:11px;color:var(--muted)}
 .user-chip{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;
-  background:rgba(15,23,42,.05);border-radius:30px}
+  background:var(--chip-bg);border-radius:30px}
 .user-avatar{width:30px;height:30px;border-radius:50%;
   background:linear-gradient(135deg,#0ea5e9,#6366f1);display:flex;align-items:center;
   justify-content:center;color:#fff;font-weight:700;font-size:12px}
@@ -78,7 +116,7 @@ input,select,textarea{font-family:inherit}
 
 .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px}
 .stat-card{background:var(--surface);border-radius:var(--radius);padding:16px;
-  position:relative;box-shadow:0 2px 10px rgba(15,23,42,.05);border:1px solid var(--border)}
+  position:relative;box-shadow:var(--shadow-sm);border:1px solid var(--border)}
 .stat-card .icon{position:absolute;top:12px;left:12px;width:34px;height:34px;
   border-radius:9px;display:flex;align-items:center;justify-content:center}
 .stat-card .icon svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2}
@@ -91,7 +129,7 @@ input,select,textarea{font-family:inherit}
 .stat-card .value{font-size:22px;font-weight:800;margin-top:4px}
 
 .tabs{display:flex;gap:6px;margin-bottom:18px;background:var(--surface);padding:6px;
-  border-radius:14px;box-shadow:0 2px 10px rgba(15,23,42,.05);border:1px solid var(--border);
+  border-radius:14px;box-shadow:var(--shadow-sm);border:1px solid var(--border);
   overflow-x:auto;max-width:100%}
 .tab{padding:9px 15px;border-radius:10px;font-size:13px;font-weight:600;
   color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap}
@@ -100,15 +138,15 @@ input,select,textarea{font-family:inherit}
   box-shadow:0 4px 10px rgba(14,165,233,.28)}
 
 .card{background:var(--surface);border-radius:var(--radius);padding:18px;
-  box-shadow:0 2px 10px rgba(15,23,42,.05);border:1px solid var(--border);margin-bottom:16px}
+  box-shadow:var(--shadow-sm);border:1px solid var(--border);margin-bottom:16px}
 .card-header{display:flex;align-items:center;justify-content:space-between;
   margin-bottom:14px;gap:10px;flex-wrap:wrap}
 .card-title{font-size:15px;font-weight:700;display:flex;align-items:center;gap:7px}
 .card-title svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2}
 
 .list-item{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;
-  padding:12px;border-radius:12px;background:#f8fafc;margin-bottom:8px;border:1px solid transparent}
-.list-item:hover{background:#f1f5f9;border-color:var(--border)}
+  padding:12px;border-radius:12px;background:var(--sub-bg);margin-bottom:8px;border:1px solid transparent}
+.list-item:hover{background:var(--sub-hover);border-color:var(--border)}
 .list-item.disabled{opacity:.55}
 .item-avatar{width:42px;height:42px;border-radius:12px;
   background:linear-gradient(135deg,#0ea5e9,#6366f1);display:flex;align-items:center;
@@ -123,57 +161,65 @@ input,select,textarea{font-family:inherit}
 .credit-badge.green{background:#dcfce7;color:#166534}
 .credit-badge.amber{background:#fef3c7;color:#92400e}
 .credit-badge.red{background:#fee2e2;color:#991b1b}
+html[data-theme="dark"] .credit-badge.green{background:rgba(16,185,129,.2);color:#6ee7b7}
+html[data-theme="dark"] .credit-badge.amber{background:rgba(245,158,11,.2);color:#fcd34d}
+html[data-theme="dark"] .credit-badge.red{background:rgba(239,68,68,.2);color:#fca5a5}
 
 .session-item{display:grid;grid-template-columns:auto 1fr auto;gap:12px;
-  align-items:center;padding:13px;border-radius:12px;background:#f8fafc;margin-bottom:8px}
-.session-date{background:#fff;border-radius:10px;padding:6px 10px;text-align:center;
+  align-items:center;padding:13px;border-radius:12px;background:var(--sub-bg);margin-bottom:8px;border:1px solid transparent}
+.session-date{background:var(--surface);border-radius:10px;padding:6px 10px;text-align:center;
   border:1px solid var(--border);min-width:60px}
 .session-date .day{font-size:18px;font-weight:800;line-height:1}
 .session-date .month{font-size:10px;color:var(--muted)}
 .session-tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600}
 .session-tag.sunday{background:#e0e7ff;color:#3730a3}
 .session-tag.wednesday{background:#fce7f3;color:#9d174d}
+html[data-theme="dark"] .session-tag.sunday{background:rgba(99,102,241,.25);color:#c7d2fe}
+html[data-theme="dark"] .session-tag.wednesday{background:rgba(236,72,153,.22);color:#fbcfe8}
 .session-status{padding:5px 10px;border-radius:20px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:5px}
 .session-status.held{background:#dcfce7;color:#166534}
 .session-status.cancelled{background:#fee2e2;color:#991b1b}
 .session-status.scheduled{background:#fef3c7;color:#92400e}
+html[data-theme="dark"] .session-status.held{background:rgba(16,185,129,.2);color:#6ee7b7}
+html[data-theme="dark"] .session-status.cancelled{background:rgba(239,68,68,.2);color:#fca5a5}
+html[data-theme="dark"] .session-status.scheduled{background:rgba(245,158,11,.2);color:#fcd34d}
 
 .modal-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);
   display:flex;align-items:center;justify-content:center;padding:16px;z-index:100}
-.modal{background:#fff;border-radius:20px;padding:22px;width:100%;max-width:500px;
-  max-height:88vh;overflow-y:auto;box-shadow:0 25px 50px rgba(15,23,42,.25)}
+.modal{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:22px;width:100%;max-width:500px;
+  max-height:88vh;overflow-y:auto;box-shadow:0 25px 50px rgba(15,23,42,.35)}
 .modal h3{font-size:17px;font-weight:700;margin-bottom:6px}
 .modal .desc{font-size:13px;color:var(--muted);margin-bottom:16px}
 .form-grid{display:grid;gap:11px;margin-bottom:14px}
 .form-grid.two{grid-template-columns:1fr 1fr}
 @media(max-width:520px){.form-grid.two{grid-template-columns:1fr}}
 .form-field label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
-.form-field input,.form-field select{width:100%;padding:10px 11px;
-  border:1.5px solid var(--border);border-radius:10px;font-size:13px;background:#fff}
+.form-field input,.form-field select,.form-field textarea{width:100%;padding:10px 11px;
+  border:1.5px solid var(--border);border-radius:10px;font-size:13px;background:var(--input-bg);color:var(--text)}
 .form-field input:focus,.form-field select:focus{outline:none;border-color:var(--primary)}
 .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
 .attendance-row{display:flex;align-items:center;padding:10px 12px;border-radius:10px;
-  background:#f8fafc;margin-bottom:6px}
+  background:var(--sub-bg);margin-bottom:6px}
 .attendance-row label{display:flex;align-items:center;gap:10px;cursor:pointer;flex:1;font-size:13px;font-weight:500}
 .attendance-row input[type=checkbox]{width:19px;height:19px;accent-color:var(--success)}
 
 .stroke-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-.stroke-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:16px;
+.stroke-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;
   border-top:4px solid var(--stroke-color,#0ea5e9)}
 .stroke-header{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .stroke-icon{font-size:22px}
 .stroke-name{font-weight:700;font-size:15px;flex:1}
-.stroke-count{font-size:11px;color:var(--muted);background:#f1f5f9;padding:2px 8px;border-radius:20px}
+.stroke-count{font-size:11px;color:var(--muted);background:var(--sub-hover);padding:2px 8px;border-radius:20px}
 .stroke-best{display:flex;align-items:center;justify-content:space-between;
-  padding:8px 10px;background:#f8fafc;border-radius:9px;font-size:13px;margin-bottom:6px}
+  padding:8px 10px;background:var(--sub-bg);border-radius:9px;font-size:13px;margin-bottom:6px}
 .stroke-best .time{font-family:monospace;font-weight:700;color:var(--stroke-color,#0ea5e9)}
 
 .search-input{width:100%;padding:11px 14px;border:1.5px solid var(--border);
-  border-radius:10px;font-size:13px;margin-bottom:12px;background:#f8fafc}
-.search-input:focus{outline:none;border-color:var(--primary);background:#fff}
+  border-radius:10px;font-size:13px;margin-bottom:12px;background:var(--input-alt);color:var(--text)}
+.search-input:focus{outline:none;border-color:var(--primary);background:var(--input-bg)}
 .filter-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
 .filter-row select{padding:9px 10px;border:1.5px solid var(--border);
-  border-radius:10px;font-size:13px;background:#f8fafc;flex:1;min-width:130px}
+  border-radius:10px;font-size:13px;background:var(--input-alt);color:var(--text);flex:1;min-width:130px}
 
 .credit-hero{background:linear-gradient(135deg,#0ea5e9,#6366f1);border-radius:20px;
   padding:24px;color:#fff;display:grid;grid-template-columns:auto 1fr;gap:22px;
@@ -192,14 +238,14 @@ input,select,textarea{font-family:inherit}
 .info-tile .lbl{font-size:11px;color:var(--muted)}
 .info-tile .val{font-size:15px;font-weight:700;margin-top:3px}
 
-.table-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border);background:#fff}
+.table-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border);background:var(--surface)}
 .data-table{width:100%;border-collapse:collapse;font-size:13px;min-width:560px}
 .data-table th,.data-table td{padding:10px;text-align:right;border-bottom:1px solid var(--border)}
-.data-table th{background:#f8fafc;font-size:12px;color:var(--muted);font-weight:600}
+.data-table th{background:var(--sub-bg);font-size:12px;color:var(--muted);font-weight:600}
 .data-table tr:last-child td{border-bottom:none}
 
 .empty{text-align:center;padding:32px 16px;color:var(--muted)}
-.empty svg{width:48px;height:48px;stroke:#cbd5e1;fill:none;stroke-width:1.5;margin-bottom:8px}
+.empty svg{width:48px;height:48px;stroke:var(--chart-axis);fill:none;stroke-width:1.5;margin-bottom:8px}
 .empty p{font-size:13px}
 
 .toast-container{position:fixed;bottom:20px;left:20px;z-index:200;display:flex;flex-direction:column;gap:8px}
@@ -207,45 +253,50 @@ input,select,textarea{font-family:inherit}
   font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.28);display:flex;align-items:center;gap:8px;max-width:320px}
 .toast.success{background:#059669}.toast.error{background:#dc2626}.toast.warning{background:#d97706}
 
-.chart-card{background:#fff;border:1px solid var(--border);border-radius:16px;
-  padding:16px;margin-bottom:14px;box-shadow:0 2px 8px rgba(15,23,42,.04)}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;
+  padding:16px;margin-bottom:14px;box-shadow:var(--shadow-sm)}
 .chart-header{display:flex;align-items:center;justify-content:space-between;
   margin-bottom:10px;flex-wrap:wrap;gap:8px}
 .chart-title{font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px}
 .chart-wrap{padding:0;margin:0}
 .chart-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
   margin-top:14px;padding-top:14px;border-top:1px solid var(--border)}
-.chart-stats .stat-item{text-align:center;padding:10px 6px;background:#f8fafc;border-radius:10px}
+.chart-stats .stat-item{text-align:center;padding:10px 6px;background:var(--sub-bg);border-radius:10px}
 .chart-stats .stat-lbl{font-size:10px;color:var(--muted);font-weight:600;margin-bottom:3px}
 .chart-stats .stat-val{font-size:15px;font-weight:800;color:var(--text);font-family:monospace}
 .chart-stats .stat-item.best{background:#ecfdf5;border:1px solid #a7f3d0}
 .chart-stats .stat-item.best .stat-lbl{color:#059669}
 .chart-stats .stat-item.best .stat-val{color:#059669}
+html[data-theme="dark"] .chart-stats .stat-item.best{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.4)}
+html[data-theme="dark"] .chart-stats .stat-item.best .stat-lbl{color:#6ee7b7}
+html[data-theme="dark"] .chart-stats .stat-item.best .stat-val{color:#6ee7b7}
 @media(max-width:520px){.chart-stats{grid-template-columns:repeat(2,1fr)}}
-.view-toggle{display:inline-flex;background:#f1f5f9;border-radius:10px;padding:3px;gap:2px}
+.view-toggle{display:inline-flex;background:var(--sub-hover);border-radius:10px;padding:3px;gap:2px}
 .view-toggle button{padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;
   color:var(--muted);transition:all .15s}
-.view-toggle button.active{background:#fff;color:var(--text);box-shadow:0 2px 5px rgba(0,0,0,.08)}
+.view-toggle button.active{background:var(--surface);color:var(--text);box-shadow:0 2px 5px rgba(0,0,0,.08)}
 
 /* POOL */
 .debt-row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;
-  padding:12px;border-radius:12px;background:#f8fafc;margin-bottom:8px;cursor:pointer;
+  padding:12px;border-radius:12px;background:var(--sub-bg);margin-bottom:8px;cursor:pointer;
   transition:all .2s;border:1px solid transparent}
-.debt-row:hover{background:#f1f5f9;border-color:var(--border)}
+.debt-row:hover{background:var(--sub-hover);border-color:var(--border)}
 .debt-row.settled{background:#f0fdf4;border-color:#bbf7d0}
 .debt-row.settled:hover{background:#dcfce7}
-.debt-detail{background:#f8fafc;border:1px solid var(--border);border-radius:10px;
+html[data-theme="dark"] .debt-row.settled{background:rgba(16,185,129,.1);border-color:rgba(16,185,129,.35)}
+html[data-theme="dark"] .debt-row.settled:hover{background:rgba(16,185,129,.16)}
+.debt-detail{background:var(--sub-bg);border:1px solid var(--border);border-radius:10px;
   padding:10px 14px;margin:-4px 0 8px 0;font-size:13px}
-.debt-detail-row{display:flex;justify-content:space-between;padding:4px 0;color:#475569;
+.debt-detail-row{display:flex;justify-content:space-between;padding:4px 0;color:var(--text-soft);
   align-items:center;gap:10px}
 .receipt-thumb{width:44px;height:44px;object-fit:cover;border-radius:10px;border:1px solid var(--border);cursor:pointer}
 .sub-tabs{display:flex;gap:6px;margin-bottom:14px;overflow-x:auto}
 .sub-tab{padding:8px 14px;border-radius:10px;font-size:13px;font-weight:600;
-  color:var(--muted);background:#f1f5f9;transition:all .15s;white-space:nowrap}
+  color:var(--muted);background:var(--sub-hover);transition:all .15s;white-space:nowrap}
 .sub-tab.active{background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;
   box-shadow:0 4px 10px rgba(14,165,233,.28)}
 .settled-toggle{display:flex;align-items:center;gap:8px;font-size:13px;
-  padding:9px 14px;background:#f8fafc;border:1.5px solid var(--border);
+  padding:9px 14px;background:var(--sub-bg);border:1.5px solid var(--border);
   border-radius:10px;cursor:pointer;white-space:nowrap}
 .settled-toggle input{width:18px;height:18px;accent-color:var(--success);cursor:pointer}
 .hero-debt{background:linear-gradient(135deg,#ef4444,#dc2626);border-radius:16px;
@@ -255,6 +306,17 @@ input,select,textarea{font-family:inherit}
 .hero-debt .lbl{font-size:13px;opacity:.9;margin-bottom:6px}
 .hero-debt .val{font-size:26px;font-weight:800;letter-spacing:-.5px}
 .hero-debt .sub{font-size:11px;opacity:.85;margin-top:6px}
+
+/* THEME SETTINGS */
+.theme-options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.theme-option{border:2px solid var(--border);background:var(--sub-bg);border-radius:14px;
+  padding:14px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:all .2s;color:var(--text)}
+.theme-option:hover{border-color:var(--primary)}
+.theme-option.active{border-color:var(--primary);background:rgba(14,165,233,.1);
+  box-shadow:0 0 0 3px rgba(14,165,233,.12)}
+.theme-option .ico{font-size:22px}
+.theme-option .txt{font-size:13px;font-weight:700}
+.theme-option .sub{font-size:11px;color:var(--muted)}
 
 @media(max-width:640px){
   .app-body{padding:16px 12px}
@@ -268,6 +330,7 @@ input,select,textarea{font-family:inherit}
   .tabs{width:100%}.tab{flex:1;justify-content:center}
   .view-toggle{width:100%}
   .view-toggle button{flex:1}
+  .theme-options{grid-template-columns:1fr}
 }
 .hidden{display:none!important}
 </style>
@@ -298,12 +361,33 @@ const storage = (() => {
   }
 })();
 
+// ============================================================
+// 1.5) مدیریت تم روز / شب
+// ============================================================
+function getTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+}
+function applyTheme(mode) {
+  const m = mode === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', m);
+  const meta = document.getElementById('colorSchemeMeta');
+  if (meta) meta.setAttribute('content', m === 'dark' ? 'only dark' : 'only light');
+  try { storage.setItem('swim_theme', m); } catch(e) {}
+}
+function setTheme(mode) {
+  applyTheme(mode);
+  render();
+}
+function toggleTheme() {
+  setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+}
+
 window.addEventListener('error', ev => {
   const app = document.getElementById('app');
   if (!app || app.innerHTML.trim()) return;
-  app.innerHTML = `<div style="padding:30px;font-family:Tahoma;direction:rtl;max-width:500px;margin:40px auto;background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.1)">
+  app.innerHTML = `<div style="padding:30px;font-family:Tahoma;direction:rtl;max-width:500px;margin:40px auto;background:var(--surface);color:var(--text);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.1)">
     <h2 style="color:#dc2626;margin-bottom:10px">خطا در بارگذاری</h2>
-    <p style="font-size:13px;color:#475569">${ev.message || 'خطای ناشناخته'}</p>
+    <p style="font-size:13px;color:var(--text-soft)">${ev.message || 'خطای ناشناخته'}</p>
     <button onclick="location.reload()" style="margin-top:14px;padding:10px 18px;border-radius:10px;border:none;background:#0ea5e9;color:#fff;cursor:pointer">تلاش مجدد</button>
   </div>`;
 });
@@ -523,7 +607,9 @@ const I = {
   empty:'<svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10h16M9 14h6"/></svg>',
   trophy:'<svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 11-8 0V4z"/><path d="M8 6H5a2 2 0 000 4 3 3 0 003 3M16 6h3a2 2 0 010 4 3 3 0 01-3 3"/><path d="M9 14h6v4H9zM8 21h8"/></svg>',
   settings:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>',
-  home:'<svg viewBox="0 0 24 24"><path d="M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  home:'<svg viewBox="0 0 24 24"><path d="M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" stroke-linecap="round"/></svg>',
+  moon:'<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 };
 
 // ============================================================
@@ -840,7 +926,7 @@ function downloadBackup() {
     </div>
     <div class="form-field">
       <label>متن بکاپ (می‌توانید دستی کپی کنید)</label>
-      <textarea id="backupText" readonly style="width:100%;height:110px;font-size:11px;font-family:monospace;border:1px solid var(--border);border-radius:10px;padding:8px;direction:ltr">${data.replace(/</g,'&lt;')}</textarea>
+      <textarea id="backupText" readonly style="width:100%;height:110px;font-size:11px;font-family:monospace;border:1px solid var(--border);border-radius:10px;padding:8px;direction:ltr;background:var(--input-alt);color:var(--text)">${data.replace(/</g,'&lt;')}</textarea>
     </div>
     <div class="modal-actions" style="margin-top:12px">
       <button class="btn btn-ghost" onclick="closeModal()">بستن</button>
@@ -997,16 +1083,16 @@ function renderLineChart(records, color = '#0ea5e9') {
 
   const gridLines = axis.values.map(v => {
     const y = pad.top + cH * ((v - axis.min) / (axis.max - axis.min));
-    return `<line x1="${pad.left}" y1="${y}" x2="${pad.left + cW}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>
-      <text x="${pad.left - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b" font-weight="600" font-family="Vazirmatn,monospace">${formatChartTime(v)}</text>`;
+    return `<line x1="${pad.left}" y1="${y}" x2="${pad.left + cW}" y2="${y}" stroke="var(--chart-grid)" stroke-width="1"/>
+      <text x="${pad.left - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--chart-text)" font-weight="600" font-family="Vazirmatn,monospace">${formatChartTime(v)}</text>`;
   }).join('');
 
   const showAllX = sorted.length <= 7;
   const xLabels = points.map((p, i) => {
     if (!showAllX && i % 2 !== 0 && i !== sorted.length - 1) return '';
     const d = shortDay(p.r.date);
-    return `<text x="${p.x}" y="${pad.top + cH + 18}" text-anchor="middle" font-size="11" fill="#334155" font-weight="700" font-family="Vazirmatn">${d.day}</text>
-      <text x="${p.x}" y="${pad.top + cH + 32}" text-anchor="middle" font-size="9" fill="#94a3b8" font-family="Vazirmatn">${d.month}</text>`;
+    return `<text x="${p.x}" y="${pad.top + cH + 18}" text-anchor="middle" font-size="11" fill="var(--chart-label)" font-weight="700" font-family="Vazirmatn">${d.day}</text>
+      <text x="${p.x}" y="${pad.top + cH + 32}" text-anchor="middle" font-size="9" fill="var(--chart-text)" font-family="Vazirmatn">${d.month}</text>`;
   }).join('');
 
   const showAllData = sorted.length <= 7;
@@ -1014,14 +1100,14 @@ function renderLineChart(records, color = '#0ea5e9') {
   const dataLabels = points.map((p, i) => {
     if (!showAllData && i % 2 !== 0 && i !== 0 && i !== sorted.length - 1 && !p.isBest) return '';
     return `<text x="${p.x}" y="${p.y - 11}" text-anchor="middle" font-size="${dataFontSize}"
-      fill="${p.isBest ? color : '#1e293b'}" font-weight="${p.isBest ? 800 : 600}"
+      fill="${p.isBest ? color : 'var(--text)'}" font-weight="${p.isBest ? 800 : 600}"
       font-family="Vazirmatn,monospace">${formatChartTime(p.r.time_seconds)}</text>`;
   }).join('');
 
   const dots = points.map(p => `<g>
     <circle cx="${p.x}" cy="${p.y}" r="12" fill="transparent"/>
     <circle cx="${p.x}" cy="${p.y}" r="${p.isBest ? 6.5 : 4.5}"
-      fill="${p.isBest ? color : '#fff'}" stroke="${color}" stroke-width="2.2"/>
+      fill="${p.isBest ? color : 'var(--surface)'}" stroke="${color}" stroke-width="2.2"/>
     <title>${toFaDate(p.r.date)} — ${formatTime(p.r.time_seconds)}${p.isBest ? ' 🏆' : ''}</title>
   </g>`).join('');
 
@@ -1050,15 +1136,15 @@ function renderLineChart(records, color = '#0ea5e9') {
         <stop offset="100%" stop-color="${color}" stop-opacity="0.02"/>
       </linearGradient>
     </defs>
-    <text x="8" y="20" text-anchor="start" font-size="11" fill="#64748b" font-weight="700" font-family="Vazirmatn">${title}</text>
+    <text x="8" y="20" text-anchor="start" font-size="11" fill="var(--chart-text)" font-weight="700" font-family="Vazirmatn">${title}</text>
     ${trendBadge}
     ${gridLines}
     ${areaD ? `<path d="${areaD}" fill="url(#${gradId})" opacity="0.9"/>` : ''}
     ${pathD ? `<path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
     ${dataLabels}
     ${dots}
-    <line x1="${pad.left}" y1="${pad.top + cH}" x2="${pad.left + cW}" y2="${pad.top + cH}" stroke="#cbd5e1" stroke-width="1.5"/>
-    <line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${pad.top + cH}" stroke="#cbd5e1" stroke-width="1.5"/>
+    <line x1="${pad.left}" y1="${pad.top + cH}" x2="${pad.left + cW}" y2="${pad.top + cH}" stroke="var(--chart-axis)" stroke-width="1.5"/>
+    <line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${pad.top + cH}" stroke="var(--chart-axis)" stroke-width="1.5"/>
     ${xLabels}
   </svg>`;
 }
@@ -1077,7 +1163,6 @@ function render() {
   else renderStudent();
 }
 
-// صفحه ورود (بدون متن راهنمای پایین)
 function renderLogin() {
   app.innerHTML = `
     <div class="login-wrap">
@@ -1104,6 +1189,11 @@ function renderLogin() {
     if (!user.active) { document.getElementById('loginError').textContent = 'حساب شما غیرفعال است'; return; }
     login(user);
   });
+}
+
+function themeIconBtn() {
+  const isDark = getTheme() === 'dark';
+  return `<button class="btn btn-ghost btn-icon" onclick="toggleTheme()" title="${isDark?'تم روز':'تم شب'}">${isDark ? I.sun : I.moon}</button>`;
 }
 
 function renderCoach() {
@@ -1140,6 +1230,7 @@ function renderCoach() {
           <div class="brand-text"><h2>پنل مربی</h2><p>مدیریت کلاس‌های شنا</p></div>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
+          ${themeIconBtn()}
           <div class="user-chip">
             <div class="user-avatar">${initials(currentUser.name)}</div>
             <div><div class="name">${currentUser.name}</div><div class="role">مربی</div></div>
@@ -1220,7 +1311,7 @@ function renderStudentsTab() {
       return `<div class="list-item ${!s.active?'disabled':''}">
         <div class="item-avatar">${initials(s.name)}</div>
         <div class="item-info">
-          <h4>${s.name} ${!s.active?'<span class="session-tag" style="background:#e2e8f0;color:#64748b">غیرفعال</span>':''}</h4>
+          <h4>${s.name} ${!s.active?'<span class="session-tag" style="background:var(--sub-hover);color:var(--muted)">غیرفعال</span>':''}</h4>
           <p>نام کاربری: <b>${s.username}</b> • رمز: <b>${s.password}</b>${s.phone?' • '+s.phone:''}</p>
           <div class="item-meta">
             <span>شروع ترم: ${toFaDate(s.term_start_date)}</span>
@@ -1464,7 +1555,7 @@ function renderPoolTab() {
         </div>
       </div>
 
-      <p style="font-size:12px;color:var(--muted);background:#f8fafc;padding:10px;border-radius:10px;margin-top:10px">
+      <p style="font-size:12px;color:var(--muted);background:var(--sub-bg);padding:10px;border-radius:10px;margin-top:10px">
         💡 <b>روش:</b> هر پرداخت به‌طور خودکار روی <b>قدیمی‌ترین بدهی</b> اعمال می‌شود (FIFO).
         وقتی بدهی جلسه‌ای تسویه شود، از لیست بدهی‌های باز حذف می‌شود.
       </p>
@@ -1548,7 +1639,7 @@ function renderPoolDebtsView() {
         <div class="item-info">
           <h4>
             ${dayTypeLabel(ses.day_type)} — ${toFaDate(ses.date)}
-            ${isSettled ? '<span class="session-tag" style="background:#dcfce7;color:#166534">✅ تسویه</span>' : ''}
+            ${isSettled ? '<span class="session-tag" style="background:rgba(16,185,129,.15);color:#059669">✅ تسویه</span>' : ''}
           </h4>
           <p>${fmtNum(list.length)} شنا‌آموز × ${fmtMoney(db.pool_rate || DEFAULT_POOL_RATE)}</p>
           ${!isSettled && paidAlloc > 0
@@ -1627,7 +1718,7 @@ function openPoolRateModal() {
         <label>نرخ (تومان)</label>
         <input name="rate" type="number" required value="${db.pool_rate || DEFAULT_POOL_RATE}" min="0">
       </div>
-      <p style="font-size:11px;color:#94a3b8;margin-bottom:10px">
+      <p style="font-size:11px;color:var(--muted);margin-bottom:10px">
         ⚠️ این تغییر روی جلسات گذشته اعمال نمی‌شود، فقط جلسات جدید.
       </p>
       <div class="modal-actions">
@@ -1664,7 +1755,7 @@ function openAddPaymentModal() {
           <input name="note" placeholder="اختیاری — مثلاً شماره چک"></div>
         <div class="form-field" style="grid-column:1/-1"><label>فیش واریزی (تصویر — اختیاری)</label>
           <input name="receipt" type="file" accept="image/*">
-          <small style="display:block;font-size:11px;color:#94a3b8;margin-top:4px">
+          <small style="display:block;font-size:11px;color:var(--muted);margin-top:4px">
             تصویر خودکار فشرده می‌شود تا فضا اشغال نکند
           </small></div>
       </div>
@@ -1718,7 +1809,7 @@ function openReceipt(pid) {
 }
 
 // ============================================================
-// 17) تنظیمات
+// 17) تنظیمات (شامل تم روز/شب)
 // ============================================================
 function renderSettingsTab() {
   const students = db.users.filter(u => u.role === 'student').length;
@@ -1726,7 +1817,31 @@ function renderSettingsTab() {
   const records = db.records.length;
   const poolDebts = (db.pool_debts || []).length;
   const poolPayments = (db.pool_payments || []).length;
+  const curTheme = getTheme();
   return `
+    <div class="card">
+      <div class="card-header"><div class="card-title">🎨 ظاهر برنامه (تم روز / شب)</div></div>
+      <p style="font-size:12px;color:var(--muted);margin-bottom:10px">
+        تم پیش‌فرض همان تم روشن اصلی است. می‌توانید در صورت تمایل به تم شبانه تغییر دهید.
+      </p>
+      <div class="theme-options">
+        <button type="button" class="theme-option ${curTheme==='light'?'active':''}" onclick="setTheme('light')">
+          <span class="ico">☀️</span>
+          <span>
+            <div class="txt">تم روز (روشن)</div>
+            <div class="sub">تم اصلی آبی و روشن</div>
+          </span>
+        </button>
+        <button type="button" class="theme-option ${curTheme==='dark'?'active':''}" onclick="setTheme('dark')">
+          <span class="ico">🌙</span>
+          <span>
+            <div class="txt">تم شب (تیره)</div>
+            <div class="sub">مناسب محیط کم‌نور</div>
+          </span>
+        </button>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-header"><div class="card-title">${I.settings} تنظیمات حساب مربی</div></div>
       <form id="coachSettingsForm">
@@ -1751,13 +1866,13 @@ function renderSettingsTab() {
         <b>${fmtNum(poolDebts)}</b> بدهی • <b>${fmtNum(poolPayments)}</b> پرداخت
       </p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:8px">
-        <div style="background:#f8fafc;border:1px dashed var(--border);border-radius:12px;padding:16px;text-align:center">
+        <div style="background:var(--sub-bg);border:1px dashed var(--border);border-radius:12px;padding:16px;text-align:center">
           <div style="font-size:28px;margin-bottom:8px">⬇️</div>
           <h4 style="font-size:13px;font-weight:700;margin-bottom:6px">بکاپ / خروجی</h4>
           <p style="font-size:11px;color:var(--muted);margin-bottom:10px">اشتراک‌گذاری، کپی یا دانلود</p>
           <button class="btn btn-primary btn-sm" onclick="downloadBackup()">بکاپ</button>
         </div>
-        <div style="background:#f8fafc;border:1px dashed var(--border);border-radius:12px;padding:16px;text-align:center">
+        <div style="background:var(--sub-bg);border:1px dashed var(--border);border-radius:12px;padding:16px;text-align:center">
           <div style="font-size:28px;margin-bottom:8px">⬆️</div>
           <h4 style="font-size:13px;font-weight:700;margin-bottom:6px">بازیابی از بکاپ</h4>
           <p style="font-size:11px;color:var(--muted);margin-bottom:10px">فایل JSON را برگردان</p>
@@ -1768,7 +1883,7 @@ function renderSettingsTab() {
 
     <div class="card">
       <div class="card-header"><div class="card-title">راهنمای قوانین</div></div>
-      <ul style="font-size:13px;color:#475569;padding-right:18px;line-height:2">
+      <ul style="font-size:13px;color:var(--text-soft);padding-right:18px;line-height:2">
         <li>یکشنبه: ۱ جلسه کسر می‌شود.</li>
         <li>چهارشنبه: ۱.۵ جلسه کسر می‌شود (هر ۲ چهارشنبه = ۳ جلسه).</li>
         <li>کنسلی از طرف مربی: بدون کسر اعتبار و برگشت بدهی استخر.</li>
@@ -1802,6 +1917,7 @@ function renderStudent() {
           <div class="brand-text"><h2>پنل شنا‌آموز</h2><p>${stu.name}</p></div>
         </div>
         <div style="display:flex;gap:8px;align-items:center">
+          ${themeIconBtn()}
           <div class="user-chip">
             <div class="user-avatar">${initials(stu.name)}</div>
             <div><div class="name">${stu.name}</div><div class="role">@${stu.username}</div></div>
