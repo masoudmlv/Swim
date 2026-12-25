@@ -9,7 +9,6 @@
 <script>
 (function(){
   try {
-    localStorage.setItem('swim_cloud_anon_key', 'eyJhbGciOiJFUzI1NiIsImtpZCI6ImtfZTcyMmE4NGU3NGYzZjUxMiIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTMxMjQ5MjcsImlhdCI6MTc5Nzc2NDkyNywiaXNzIjoiaHR0cHM6Ly9uOHNnam13ZjkzNnp3cHMzb2c5NC5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJuOHNnam13ZjkzNnp3cHMzb2c5NCIsInJvbGUiOiJhbm9uIn0.4y5Tuy9LxQ5zJa1O5QRcFZk5boGO42Qxb-a4Ab-C0oUcW7_dRYw-gVIiZrLd1T1CWzDZQO1A7YWCnKGKKqFk5Q');
     var t = localStorage.getItem('swim_theme') || 'light';
     document.documentElement.setAttribute('data-theme', t);
     var m = document.getElementById('colorSchemeMeta');
@@ -383,13 +382,27 @@ function toggleTheme() {
 }
 
 window.addEventListener('error', ev => {
-  const app = document.getElementById('app');
-  if (!app || app.innerHTML.trim()) return;
-  app.innerHTML = `<div style="padding:30px;font-family:Tahoma;direction:rtl;max-width:500px;margin:40px auto;background:var(--surface);color:var(--text);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.1)">
-    <h2 style="color:#dc2626;margin-bottom:10px">خطا در بارگذاری</h2>
-    <p style="font-size:13px;color:var(--text-soft)">${ev.message || 'خطای ناشناخته'}</p>
-    <button onclick="location.reload()" style="margin-top:14px;padding:10px 18px;border-radius:10px;border:none;background:#0ea5e9;color:#fff;cursor:pointer">تلاش مجدد</button>
-  </div>`;
+  if (!ev.message || document.getElementById('runtimeError')) return;
+  const panel = document.createElement('div');
+  panel.id = 'runtimeError';
+  panel.setAttribute('role', 'alert');
+  panel.style.cssText = 'position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.55);direction:rtl';
+  const content = document.createElement('div');
+  content.style.cssText = 'padding:30px;font-family:Tahoma;max-width:500px;width:100%;background:var(--surface);color:var(--text);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.1)';
+  const heading = document.createElement('h2');
+  heading.textContent = 'خطا در بارگذاری';
+  heading.style.cssText = 'color:#dc2626;margin-bottom:10px';
+  const message = document.createElement('p');
+  message.textContent = ev.message;
+  message.style.cssText = 'font-size:13px;color:var(--text-soft)';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'تلاش مجدد';
+  retry.style.cssText = 'margin-top:14px;padding:10px 18px;border-radius:10px;border:none;background:#0ea5e9;color:#fff;cursor:pointer';
+  retry.addEventListener('click', () => location.reload());
+  content.append(heading, message, retry);
+  panel.appendChild(content);
+  document.body.appendChild(panel);
 });
 
 // ============================================================
@@ -398,6 +411,15 @@ window.addEventListener('error', ev => {
 const DB_KEY = 'swim_attendance_v4';
 const MIGRATION_KEYS = ['swim_attendance_v3', 'swim_attendance_v2', 'swim_attendance_v1', 'swim_attendance'];
 const DEFAULT_POOL_RATE = 500000;
+const DEFAULT_POLICY_TITLE = 'قوانین حضور و نکات ایمنی کلاس شنا';
+const DEFAULT_POLICY_CLAUSES = [
+  'دستورهای مربی و ناجی غریق را رعایت می‌کنم و بدون اجازه وارد آب نمی‌شوم.',
+  'بهداشت استخر را رعایت می‌کنم؛ پیش از ورود دوش می‌گیرم و از کلاه شنا استفاده می‌کنم.',
+  'به‌موقع در کلاس حاضر می‌شوم و پیش از شنا آمادگی لازم و گرم‌کردن را انجام می‌دهم.',
+  'بیماری، آسیب‌دیدگی یا هرگونه محدودیت سلامت جسمانی را پیش از تمرین به مربی اطلاع می‌دهم.',
+  'مسئولیت معتبر بودن بیمه ورزشی خود را پیگیری می‌کنم و وضعیت آن را به مربی اطلاع می‌دهم.',
+  'رفت‌وآمد به استخر و ترک مجموعه را ایمن و با اطلاع مربی یا سرپرست انجام می‌دهم.'
+];
 
 const STROKES = [
   {key:'freestyle',    name:'آزاد',      icon:'🏊', color:'#0ea5e9'},
@@ -435,15 +457,72 @@ function persianMonthLabel(key) {
 // 4) دیتابیس
 // ============================================================
 function normalizeDB(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) d = {};
   if (!Array.isArray(d.users)) d.users = [];
   if (!Array.isArray(d.sessions)) d.sessions = [];
   if (!Array.isArray(d.deductions)) d.deductions = [];
   if (!Array.isArray(d.attendance)) d.attendance = [];
   if (!Array.isArray(d.records)) d.records = [];
-  if (!d.nextId) d.nextId = 1000;
-  if (typeof d.pool_rate !== 'number') d.pool_rate = DEFAULT_POOL_RATE;
   if (!Array.isArray(d.pool_debts)) d.pool_debts = [];
   if (!Array.isArray(d.pool_payments)) d.pool_payments = [];
+  d.policy_title = typeof d.policy_title === 'string' && d.policy_title.trim() ? d.policy_title.trim() : DEFAULT_POLICY_TITLE;
+  const policyClauses = Array.isArray(d.policy_clauses) ? d.policy_clauses : [];
+  d.policy_clauses = DEFAULT_POLICY_CLAUSES.map((clause, index) =>
+    typeof policyClauses[index] === 'string' && policyClauses[index].trim() ? policyClauses[index].trim() : clause
+  );
+  const policyVersion = Number(d.policy_version);
+  d.policy_version = Number.isInteger(policyVersion) && policyVersion > 0 ? policyVersion : 1;
+  d.users = d.users.filter(u => u && typeof u === 'object' && Number.isFinite(Number(u.id)) &&
+    (u.role === 'coach' || u.role === 'student'));
+  d.sessions = d.sessions.filter(s => s && typeof s === 'object' && Number.isFinite(Number(s.id)) &&
+    typeof s.date === 'string' && ['sunday','wednesday'].includes(s.day_type) &&
+    ['scheduled','held','cancelled'].includes(s.status));
+  d.deductions = d.deductions.filter(v => v && typeof v === 'object' &&
+    Number.isFinite(Number(v.session_id)) && Number.isFinite(Number(v.student_id)) &&
+    Number.isFinite(Number(v.amount)) && Number(v.amount) >= 0);
+  d.attendance = d.attendance.filter(v => v && typeof v === 'object' &&
+    Number.isFinite(Number(v.session_id)) && Number.isFinite(Number(v.student_id)) &&
+    typeof v.present === 'boolean');
+  d.records = d.records.filter(r => r && typeof r === 'object' &&
+    Number.isFinite(Number(r.student_id)) && Number.isFinite(Number(r.distance)) &&
+    Number.isFinite(Number(r.time_seconds)) && Number(r.time_seconds) >= 0 &&
+    DISTANCES.includes(Number(r.distance)) && STROKES.some(stroke => stroke.key === r.stroke) &&
+    typeof r.date === 'string');
+  d.pool_debts = d.pool_debts.filter(v => v && typeof v === 'object' &&
+    Number.isFinite(Number(v.id)) && Number.isFinite(Number(v.amount)) && Number(v.amount) >= 0);
+  d.pool_payments = d.pool_payments.filter(v => v && typeof v === 'object' &&
+    Number.isFinite(Number(v.id)) && Number.isFinite(Number(v.amount)) && Number(v.amount) > 0);
+  d.users.forEach(u => {
+    u.id = Number(u.id);
+    u.name = String(u.name || '').trim();
+    u.username = String(u.username || '').trim();
+    u.password = String(u.password || '');
+    u.phone = String(u.phone || '');
+    u.active = u.active !== false;
+    u.credit = Number.isFinite(Number(u.credit)) ? Number(u.credit) : 0;
+    u.policy_accepted = u.policy_accepted === true;
+    u.policy_accepted_at = typeof u.policy_accepted_at === 'string' ? u.policy_accepted_at : null;
+    const acceptedVersion = Number(u.policy_accepted_version);
+    u.policy_accepted_version = Number.isInteger(acceptedVersion) && acceptedVersion >= 0 ? acceptedVersion : 0;
+    u.insurance_status = typeof u.insurance_status === 'string' ? u.insurance_status : 'unknown';
+    u.xp = Number.isFinite(Number(u.xp)) ? Number(u.xp) : 0;
+    u.coins = Number.isFinite(Number(u.coins)) ? Number(u.coins) : 0;
+    u.streak = Number.isFinite(Number(u.streak)) ? Number(u.streak) : 0;
+    u.badges = Array.isArray(u.badges) ? u.badges : [];
+    u.coach_secret_note = typeof u.coach_secret_note === 'string' ? u.coach_secret_note : '';
+  });
+  d.records.forEach(r => {
+    r.id = Number(r.id) || 0;
+    r.student_id = Number(r.student_id) || 0;
+    r.distance = Number(r.distance) || 0;
+    r.time_seconds = Number(r.time_seconds);
+  });
+  d.sessions.forEach(s => {
+    s.id = Number(s.id) || 0;
+    s.credit_value = s.day_type === 'wednesday' ? 1.5 : 1;
+  });
+  d.nextId = Number.isFinite(Number(d.nextId)) && Number(d.nextId) >= 1 ? Number(d.nextId) : 1000;
+  d.pool_rate = Number.isFinite(Number(d.pool_rate)) && Number(d.pool_rate) >= 0 ? Number(d.pool_rate) : DEFAULT_POOL_RATE;
   if (!d.users.find(u => u.role === 'coach')) {
     d.users.unshift({id:1, username:'coach', password:'coach123', name:'مربی', role:'coach', phone:'', active:true});
   }
@@ -463,12 +542,17 @@ function normalizeDB(d) {
 function hasRealData(d) {
   if (!d || !Array.isArray(d.users)) return false;
   return d.users.filter(u => u.role === 'student').length > 0 ||
-    (d.sessions || []).length > 0 || (d.records || []).length > 0;
+    (d.sessions || []).length > 0 || (d.records || []).length > 0 ||
+    (d.deductions || []).length > 0 || (d.attendance || []).length > 0 ||
+    (d.pool_debts || []).length > 0 || (d.pool_payments || []).length > 0;
 }
 function loadDB() {
   try {
     const raw = storage.getItem(DB_KEY);
-    if (raw) { const d = JSON.parse(raw); if (hasRealData(d)) return normalizeDB(d); }
+    if (raw) {
+      const d = JSON.parse(raw);
+      if (d && typeof d === 'object' && Array.isArray(d.users)) return normalizeDB(d);
+    }
   } catch(e) {}
   for (const key of MIGRATION_KEYS) {
     try {
@@ -485,13 +569,15 @@ function loadDB() {
   const fresh = {
     users: [{id:1, username:'coach', password:'coach123', name:'مربی', role:'coach', phone:'', active:true}],
     sessions: [], deductions: [], attendance: [], records: [],
-    pool_rate: DEFAULT_POOL_RATE, pool_debts: [], pool_payments: [], nextId: 2
+    pool_rate: DEFAULT_POOL_RATE, pool_debts: [], pool_payments: [], nextId: 2,
+    policy_title: DEFAULT_POLICY_TITLE, policy_clauses: [...DEFAULT_POLICY_CLAUSES], policy_version: 1
   };
   try { storage.setItem(DB_KEY, JSON.stringify(fresh)); } catch(e) {}
   return fresh;
 }
 let db = loadDB();
 function saveDB() {
+  db.updated_at = new Date().toISOString();
   try { storage.setItem(DB_KEY, JSON.stringify(db)); return true; }
   catch(e) { toast('خطا: حافظه پر شد — بکاپ بگیرید', 'error'); return false; }
 }
@@ -536,6 +622,16 @@ const fmtNum = n => (Number(n) || 0).toLocaleString('fa-IR');
 const fmtMoney = n => fmtNum(Math.round(Number(n) || 0)) + ' تومان';
 const fmtCredit = n => fmtNum(Math.round((Number(n) || 0) * 10) / 10);
 const toFaDigits = str => String(str).replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+}[c]));
+const localDateISO = (date = new Date()) => {
+  const d = date instanceof Date ? date : new Date(date);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
 
 const toFaDate = iso => {
   if (!iso) return '—';
@@ -573,11 +669,12 @@ function parseTime(str) {
     const p = str.split(':');
     if (p.length !== 2) return null;
     const m = Number(p[0]), s = Number(p[1]);
-    if (isNaN(m) || isNaN(s) || m < 0 || s < 0 || s >= 60) return null;
-    return m * 60 + s;
+    if (!Number.isFinite(m) || !Number.isFinite(s) || m < 0 || s < 0 || s >= 60) return null;
+    const total = m * 60 + s;
+    return Number.isFinite(total) ? total : null;
   }
   const n = Number(str);
-  return (!isNaN(n) && n >= 0) ? n : null;
+  return (Number.isFinite(n) && n >= 0) ? n : null;
 }
 function formatTime(sec) {
   if (sec == null || isNaN(sec)) return '—';
@@ -620,7 +717,8 @@ function toast(msg, type='') {
   const el = document.createElement('div');
   el.className = 'toast ' + type;
   const ico = {success:'✓', error:'✕', warning:'⚠', '':'ℹ'}[type] || 'ℹ';
-  el.innerHTML = `<b>${ico}</b><span>${msg}</span>`;
+  el.innerHTML = `<b>${ico}</b><span></span>`;
+  el.querySelector('span').textContent = String(msg);
   box.appendChild(el);
   setTimeout(() => {
     el.style.opacity = '0';
@@ -640,8 +738,8 @@ function openModal(html, onMount) {
 function closeModal() { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); }
 function confirmDialog(title, msg, onOk, danger=false) {
   openModal(`
-    <h3>${title}</h3>
-    <p class="desc">${msg}</p>
+    <h3>${escapeHtml(title)}</h3>
+    <p class="desc">${escapeHtml(msg)}</p>
     <div class="modal-actions">
       <button class="btn btn-ghost" data-c>انصراف</button>
       <button class="btn ${danger?'btn-danger-solid':'btn-primary'}" data-ok>تأیید</button>
@@ -719,24 +817,35 @@ function refundSession(sid) {
   db.deductions = db.deductions.filter(d => d.session_id !== sid);
   db.pool_debts = (db.pool_debts || []).filter(pb => pb.session_id !== sid);
 }
-function markSessionHeld(sid) {
-  const ses = db.sessions.find(s => s.id === sid);
-  if (!ses || ses.status === 'held') return;
+function applyAttendanceToSession(sid) {
   refundSession(sid);
-  const rate = db.pool_rate || DEFAULT_POOL_RATE;
-  db.users.filter(u => u.role === 'student' && u.active).forEach(s => {
+  const ses = db.sessions.find(s => s.id === sid);
+  if (!ses || ses.status !== 'held') return 0;
+  const presentIds = new Set(
+    db.attendance.filter(a => a.session_id === sid && a.present === true).map(a => Number(a.student_id))
+  );
+  const rate = Number(db.pool_rate) >= 0 ? Number(db.pool_rate) : DEFAULT_POOL_RATE;
+  let count = 0;
+  db.users.filter(u => u.role === 'student' && u.active && presentIds.has(u.id)).forEach(s => {
     s.credit -= ses.credit_value;
     db.deductions.push({session_id: sid, student_id: s.id, amount: ses.credit_value});
     db.pool_debts.push({
       id: db.nextId++, session_id: sid, student_id: s.id,
       student_name: s.name, date: ses.date, amount: rate
     });
+    count++;
   });
+  return count;
+}
+function markSessionHeld(sid) {
+  const ses = db.sessions.find(s => s.id === sid);
+  if (!ses || ses.status === 'held') return;
+  refundSession(sid);
   ses.status = 'held';
   ses.cancel_reason = '';
   saveDB();
-  const cnt = db.users.filter(u => u.role === 'student' && u.active).length;
-  toast(`برگزار شد — ${fmtCredit(ses.credit_value)} جلسه کسر • ${fmtMoney(cnt * rate)} بدهی به استخر`, 'success');
+  openAttendanceModal(sid);
+  toast('جلسه برگزار شد — اکنون حضور را ثبت کنید', 'success');
 }
 function markSessionCancelled(sid, reason='') {
   const ses = db.sessions.find(s => s.id === sid);
@@ -769,13 +878,19 @@ function addSession(dateStr) {
   toast('جلسه ایجاد شد', 'success');
 }
 function addStudent(data) {
-  if (!data.name || !data.username || !data.password) return toast('اطلاعات ناقص', 'error');
-  if (db.users.find(u => u.username === data.username)) return toast('نام کاربری تکراری', 'error');
+  const name = String(data.name || '').trim();
+  const username = String(data.username || '').trim();
+  if (!name || !username || !data.password) return toast('اطلاعات ناقص', 'error');
+  if (db.users.find(u => u.username === username)) return toast('نام کاربری تکراری', 'error');
+  const paymentAmount = Number(data.payment_amount);
+  if (!Number.isFinite(paymentAmount) || paymentAmount < 0) return toast('مبلغ شهریه نامعتبر است', 'error');
   db.users.push({
-    id: db.nextId++, username: data.username.trim(), password: data.password,
-    name: data.name.trim(), phone: data.phone || '', role: 'student', active: true,
+    id: db.nextId++, username, password: data.password,
+    name, phone: data.phone || '', role: 'student', active: true,
     credit: 10, term_start_date: data.term_start_date,
-    payment_date: data.payment_date, payment_amount: Number(data.payment_amount) || 8500000
+    payment_date: data.payment_date, payment_amount: paymentAmount,
+    policy_accepted: false, policy_accepted_at: null, policy_accepted_version: 0,
+    insurance_status: ['unknown','valid','expired'].includes(data.insurance_status) ? data.insurance_status : 'unknown'
   });
   saveDB();
   toast('شنا‌آموز اضافه شد — ۱۰ جلسه اعتبار', 'success');
@@ -783,23 +898,32 @@ function addStudent(data) {
 function updateStudent(sid, data) {
   const s = db.users.find(u => u.id === sid);
   if (!s) return;
-  if (db.users.find(u => u.id !== sid && u.username === data.username)) return toast('نام کاربری تکراری', 'error');
-  s.name = data.name.trim();
-  s.username = data.username.trim();
+  const name = String(data.name || '').trim();
+  const username = String(data.username || '').trim();
+  if (!name || !username) return toast('اطلاعات ناقص', 'error');
+  if (db.users.find(u => u.id !== sid && u.username === username)) return toast('نام کاربری تکراری', 'error');
+  const paymentAmount = Number(data.payment_amount);
+  if (!Number.isFinite(paymentAmount) || paymentAmount < 0) return toast('مبلغ شهریه نامعتبر است', 'error');
+  s.name = name;
+  s.username = username;
   if (data.password) s.password = data.password;
   s.phone = data.phone || '';
   s.term_start_date = data.term_start_date;
   s.payment_date = data.payment_date;
-  s.payment_amount = Number(data.payment_amount) || 8500000;
+  s.payment_amount = paymentAmount;
+  s.insurance_status = ['unknown','valid','expired'].includes(data.insurance_status) ? data.insurance_status : 'unknown';
   saveDB();
   toast('اطلاعات به‌روزرسانی شد', 'success');
 }
 function renewStudent(sid, payload) {
   const s = db.users.find(u => u.id === sid);
   if (!s) return;
-  s.credit += Number(payload.sessions_added) || 10;
+  const sessionsAdded = Number(payload.sessions_added);
+  if (!Number.isFinite(sessionsAdded) || sessionsAdded <= 0) return toast('تعداد جلسات نامعتبر است', 'error');
+  s.credit += sessionsAdded;
   s.payment_date = payload.payment_date;
-  s.payment_amount = Number(payload.payment_amount) || 8500000;
+  const paymentAmount = Number(payload.payment_amount);
+  s.payment_amount = Number.isFinite(paymentAmount) && paymentAmount >= 0 ? paymentAmount : 8500000;
   saveDB();
   toast(`تمدید شد — اعتبار جدید: ${fmtCredit(s.credit)} جلسه`, 'success');
 }
@@ -807,6 +931,7 @@ function deleteStudent(sid) {
   db.users = db.users.filter(u => u.id !== sid);
   db.attendance = db.attendance.filter(a => a.student_id !== sid);
   db.deductions = db.deductions.filter(d => d.student_id !== sid);
+  db.pool_debts = (db.pool_debts || []).filter(d => d.student_id !== sid);
   db.records = db.records.filter(r => r.student_id !== sid);
   saveDB();
   toast('شنا‌آموز حذف شد', 'success');
@@ -818,21 +943,61 @@ function toggleStudent(sid) {
   saveDB();
   toast(s.active ? 'فعال شد' : 'غیرفعال شد', 'success');
 }
+function resetStudentPolicy(sid) {
+  const s = db.users.find(u => u.id === sid && u.role === 'student');
+  if (!s) return;
+  s.policy_accepted = false;
+  s.policy_accepted_at = null;
+  s.policy_accepted_version = 0;
+  saveDB();
+  toast('تعهدنامه برای تأیید مجدد ریست شد', 'success');
+}
+function askResetStudentPolicy(sid) {
+  const s = db.users.find(u => u.id === sid && u.role === 'student');
+  if (!s || !s.policy_accepted) return;
+  confirmDialog('ریست تعهدنامه', 'دانش‌آموز در ورود بعدی باید دوباره تعهدنامه را تأیید کند.', () => {
+    resetStudentPolicy(sid);
+    renderCoach();
+  }, true);
+}
 function saveAttendance(sid, items) {
+  const ses = db.sessions.find(s => s.id === sid);
+  if (ses && ses.status === 'held') {
+    const previousDeductions = new Map();
+    db.deductions.filter(d => d.session_id === sid).forEach(d => {
+      previousDeductions.set(d.student_id, (previousDeductions.get(d.student_id) || 0) + d.amount);
+    });
+    const presentIds = new Set(items.filter(item => item.present).map(item => item.student_id));
+    const studentWithoutCredit = db.users.find(student =>
+      student.role === 'student' && student.active && presentIds.has(student.id) &&
+      student.credit + (previousDeductions.get(student.id) || 0) < ses.credit_value
+    );
+    if (studentWithoutCredit) {
+      toast(`اعتبار ${studentWithoutCredit.name} برای این جلسه کافی نیست`, 'error');
+      return false;
+    }
+  }
   db.attendance = db.attendance.filter(a => a.session_id !== sid);
   items.forEach(it => db.attendance.push({
     session_id: sid, student_id: it.student_id, present: it.present
   }));
+  const count = applyAttendanceToSession(sid);
   saveDB();
-  toast('حضور و غیاب ذخیره شد', 'success');
+  toast(`حضور و غیاب ذخیره شد — ${fmtNum(count)} حاضر`, 'success');
+  return true;
 }
 function addRecord(data) {
-  if (!data.student_id || !data.stroke || !data.distance || data.time_seconds == null)
+  const studentId = Number(data.student_id);
+  const distance = Number(data.distance);
+  const time = Number(data.time_seconds);
+  if (!Number.isFinite(studentId) || !db.users.some(u => u.id === studentId && u.role === 'student') ||
+      !STROKES.some(stroke => stroke.key === data.stroke) || !DISTANCES.includes(distance) ||
+      !Number.isFinite(time) || time < 0 || !data.date)
     return toast('تمام فیلدها الزامی است', 'error');
   db.records.push({
-    id: db.nextId++, student_id: Number(data.student_id),
-    stroke: data.stroke, distance: Number(data.distance),
-    time_seconds: Number(data.time_seconds), date: data.date, notes: data.notes || ''
+    id: db.nextId++, student_id: studentId,
+    stroke: data.stroke, distance,
+    time_seconds: time, date: data.date, notes: data.notes || ''
   });
   saveDB();
   toast('رکورد ثبت شد', 'success');
@@ -849,10 +1014,11 @@ function bestTime(studentId, stroke, distance) {
 }
 function addPoolPayment(data) {
   if (!data.date || !data.amount) return toast('اطلاعات ناقص', 'error');
-  if (Number(data.amount) <= 0) return toast('مبلغ باید بیشتر از صفر باشد', 'error');
+  const amount = Number(data.amount);
+  if (!Number.isFinite(amount) || amount <= 0) return toast('مبلغ باید بیشتر از صفر باشد', 'error');
   if (!db.pool_payments) db.pool_payments = [];
   db.pool_payments.push({
-    id: db.nextId++, date: data.date, amount: Number(data.amount),
+    id: db.nextId++, date: data.date, amount,
     note: data.note || '', receipt: data.receipt || null,
     created_at: new Date().toISOString()
   });
@@ -954,7 +1120,7 @@ function openRestoreModal() {
       const file = e.target.querySelector('input[type=file]').files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = ev => {
+      reader.onload = async ev => {
         try {
           const d = JSON.parse(ev.target.result);
           if (!d || !Array.isArray(d.users)) throw new Error('فرمت نامعتبر');
@@ -962,8 +1128,16 @@ function openRestoreModal() {
           const students = norm.users.filter(u => u.role === 'student').length;
           if (!confirm(`آیا مطمئنید؟ ${students} شنا‌آموز بازیابی می‌شود؟`)) return;
           db = norm; saveDB(); closeModal();
+          const restoredUser = currentUser && db.users.find(u => u.id === currentUser.id);
+          if (restoredUser) {
+            currentUser = restoredUser;
+            try { storage.setItem('swim_user_v4', JSON.stringify(restoredUser)); } catch(e) {}
+          }
+          const cloudSynced = await window.forcePushCloud?.();
           toast(`بازیابی موفق (${students} شنا‌آموز)`, 'success');
-          renderCoach();
+          if (cloudSynced === false) toast('بکاپ محلی بازیابی شد، اما همگام‌سازی ابری انجام نشد', 'warning');
+          if (currentUser && !restoredUser) { logout(); return; }
+          render();
         } catch(err) { toast('فایل نامعتبر: ' + err.message, 'error'); }
       };
       reader.readAsText(file);
@@ -1094,7 +1268,45 @@ function render() {
   const fresh = db.users.find(u => u.id === currentUser.id);
   if (!fresh) { logout(); return; }
   currentUser = fresh;
-  if (currentUser.role === 'coach') renderCoach(); else renderStudent();
+  if (currentUser.role === 'coach') renderCoach();
+  else if (!currentUser.policy_accepted || currentUser.policy_accepted_version < db.policy_version) renderStudentRenewalPolicy();
+  else if (Number(currentUser.credit) <= 0) renderStudentRenewalPolicy(true);
+  else renderStudent();
+}
+function renderStudentRenewalPolicy(forRenewal = false) {
+  const clauses = Array.isArray(db.policy_clauses) ? db.policy_clauses : DEFAULT_POLICY_CLAUSES;
+  app.innerHTML = `
+    <div class="modal-overlay" style="z-index:1000">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="renewalPolicyTitle">
+        <h3 id="renewalPolicyTitle">${escapeHtml(db.policy_title || DEFAULT_POLICY_TITLE)}</h3>
+        <ol style="padding-right:22px;margin-bottom:16px">
+          ${clauses.map(clause => `<li style="margin-bottom:8px">${escapeHtml(clause)}</li>`).join('')}
+        </ol>
+        <label class="attendance-row">
+          <input id="renewPolicyCheck" type="checkbox">
+          <span>${escapeHtml('موارد بالا را مطالعه کردم، از شرایط آن آگاهم و با آن موافقم.')}</span>
+        </label>
+        <div class="modal-actions">
+          <button id="confirmRenewalPolicy" type="button" class="btn btn-primary" disabled>${escapeHtml(forRenewal ? 'تأیید و ادامه به تمدید' : 'تأیید و ادامه')}</button>
+        </div>
+      </section>
+    </div>`;
+  const agreement = app.querySelector('#renewPolicyCheck');
+  const confirmButton = app.querySelector('#confirmRenewalPolicy');
+  agreement.addEventListener('change', () => { confirmButton.disabled = !agreement.checked; });
+  confirmButton.addEventListener('click', () => {
+    if (!agreement.checked) return;
+    const student = db.users.find(user => user.id === currentUser.id && user.role === 'student');
+    if (!student) return logout();
+    student.policy_accepted = true;
+    student.policy_accepted_at = new Date().toISOString();
+    student.policy_accepted_version = db.policy_version;
+    currentUser = student;
+    try { storage.setItem('swim_user_v4', JSON.stringify(student)); } catch(e) {}
+    saveDB();
+    renderStudent();
+    if (forRenewal || Number(student.credit) <= 0) openRenewModal(student.id, true);
+  });
 }
 function renderLogin() {
   app.innerHTML = `
@@ -1102,7 +1314,7 @@ function renderLogin() {
       <div class="login-card">
         <div class="logo-badge">${I.wave}</div>
         <h1>سیستم حضور و غیاب شنا</h1>
-        <p class="subtitle">مدیریت کلاس‌های یکشنبه و چهارشنبه</p>
+        <p class="subtitle">${escapeHtml('مدیریت هوشمند استخر و شناآموزان — مربی مسعود مولوی')}</p>
         <form id="loginForm">
           <div class="field"><span class="field-icon">${I.user}</span>
             <input id="li-u" placeholder="نام کاربری" autocomplete="username" required></div>
@@ -1150,7 +1362,7 @@ function renderCoach() {
           ${themeIconBtn()}
           <div class="user-chip">
             <div class="user-avatar">${initials(currentUser.name)}</div>
-            <div><div class="name">${currentUser.name}</div><div class="role">مربی</div></div>
+            <div><div class="name">${escapeHtml(currentUser.name)}</div><div class="role">مربی</div></div>
           </div>
           <button class="btn btn-ghost btn-icon" onclick="logout()" title="خروج">${I.logout}</button>
         </div>
@@ -1195,18 +1407,24 @@ function renderStudentsTab() {
       <div class="card-title">${I.users} شنا‌آموزان (${fmtNum(students.length)})</div>
       <button class="btn btn-primary btn-sm" onclick="openStudentModal()">${I.plus} افزودن شنا‌آموز</button>
     </div>
-    <input class="search-input" placeholder="جستجو..." value="${studentSearch}" oninput="studentSearch=this.value; renderCoachContent()">
+    <input class="search-input" placeholder="جستجو..." value="${escapeHtml(studentSearch)}" oninput="studentSearch=this.value; renderCoachContent()">
     ${students.length === 0 ? `<div class="empty">${I.empty}<p>شنا‌آموزی یافت نشد</p></div>` :
     students.map(s => {
       const cc = s.credit <= 0 ? 'red' : s.credit <= 3 ? 'amber' : 'green';
+      const insuranceLabels = {unknown:'نامشخص', valid:'معتبر', expired:'منقضی'};
+      const insuranceTone = {unknown:'amber', valid:'green', expired:'red'};
+      const insuranceCode = ['unknown','valid','expired'].includes(s.insurance_status) ? s.insurance_status : 'unknown';
+      const insuranceStatus = insuranceLabels[insuranceCode];
+      const insuranceClass = insuranceTone[insuranceCode];
       return `<div class="list-item ${!s.active?'disabled':''}">
-        <div class="item-avatar">${initials(s.name)}</div>
+        <div class="item-avatar">${initials(escapeHtml(s.name))}</div>
         <div class="item-info">
-          <h4>${s.name} ${!s.active?'<span class="session-tag" style="background:var(--sub-hover);color:var(--muted)">غیرفعال</span>':''}</h4>
-          <p>نام کاربری: <b>${s.username}</b> • رمز: <b>${s.password}</b>${s.phone?' • '+s.phone:''}</p>
+          <h4>${escapeHtml(s.name)} ${!s.active?'<span class="session-tag" style="background:var(--sub-hover);color:var(--muted)">غیرفعال</span>':''}</h4>
+          <p>نام کاربری: <b>${escapeHtml(s.username)}</b> • رمز: <b>••••••••</b>${s.phone?' • '+escapeHtml(s.phone):''}</p>
           <div class="item-meta">
             <span>شروع ترم: ${toFaDate(s.term_start_date)}</span>
             <span>واریز شهریه: ${toFaDate(s.payment_date)} — ${fmtMoney(s.payment_amount)}</span>
+            <span class="credit-badge ${insuranceClass}">${escapeHtml(`وضعیت بیمه: ${insuranceStatus}`)}</span>
           </div>
         </div>
         <div class="item-actions">
@@ -1215,7 +1433,8 @@ function renderStudentsTab() {
           <button class="btn btn-ghost btn-sm" onclick="openStudentModal(${s.id})">${I.edit} ویرایش / رمز</button>
           <button class="btn btn-ghost btn-sm" onclick="openAdjustModal(${s.id})">اعتبار</button>
           <button class="btn btn-ghost btn-sm" onclick="toggleStudent(${s.id})">${s.active?'غیرفعال':'فعال'}</button>
-          <button class="btn btn-danger btn-sm" onclick="confirmDialog('حذف شنا‌آموز','آیا از حذف ${s.name} مطمئن هستید؟',()=>{deleteStudent(${s.id});renderCoach();},true)">حذف</button>
+          <button class="btn btn-warning btn-sm" onclick="askResetStudentPolicy(${s.id})" ${s.policy_accepted ? '' : 'disabled'}>${escapeHtml('ریست تعهدنامه')}</button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDialog('حذف شنا‌آموز','آیا از حذف این شنا‌آموز مطمئن هستید؟',()=>{deleteStudent(${s.id});renderCoach();},true)">حذف</button>
         </div>
       </div>`;
     }).join('')}
@@ -1248,7 +1467,7 @@ function renderSessionsTab() {
         <div class="session-date"><div class="day">${day}</div><div class="month">${month}</div></div>
         <div class="session-info">
           <h4>${dayTypeLabel(s.day_type)} <span class="session-tag ${s.day_type}">${fmtCredit(s.credit_value)} جلسه</span></h4>
-          <p>${toFaDate(s.date)}${s.cancel_reason?' • علت: '+s.cancel_reason:''}</p>
+          <p>${toFaDate(s.date)}${s.cancel_reason?' • علت: '+escapeHtml(s.cancel_reason):''}</p>
         </div>
         <div class="item-actions">
           <span class="session-status ${s.status}">${lbl}</span>
@@ -1304,7 +1523,7 @@ function renderRecordsTab() {
     </select>
     <select onchange="coachChartStudent=this.value; renderCoachContent()">
       <option value="">👥 همه شنا‌آموزان</option>
-      ${students.map(s => `<option value="${s.id}" ${coachChartStudent==String(s.id)?'selected':''}>${s.name}</option>`).join('')}
+      ${students.map(s => `<option value="${s.id}" ${coachChartStudent==String(s.id)?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}
     </select>
     <div class="view-toggle">
       <button class="${coachRecordsView==='list'?'active':''}" onclick="coachRecordsView='list'; renderCoachContent()">📋 لیست</button>
@@ -1322,12 +1541,12 @@ function renderRecordsTab() {
           const best = bestTime(r.student_id, r.stroke, r.distance);
           const isBest = best != null && Math.abs(r.time_seconds - best) < 0.001;
           return `<tr>
-            <td>${stu ? stu.name : '—'}</td>
+            <td>${stu ? escapeHtml(stu.name) : '—'}</td>
             <td><span style="color:${st.color};font-weight:600">${st.icon} ${st.name}</span></td>
             <td>${fmtNum(r.distance)} متر</td>
             <td style="font-family:monospace;font-weight:700">${formatTime(r.time_seconds)} ${isBest?'🏆':''}</td>
             <td>${toFaDate(r.date)}</td>
-            <td>${r.notes || '—'}</td>
+            <td>${escapeHtml(r.notes || '—')}</td>
             <td><button class="btn btn-danger btn-sm" onclick="confirmDialog('حذف رکورد','حذف شود؟',()=>{deleteRecord(${r.id});renderCoach();},true)">حذف</button></td>
           </tr>`;
         }).join('')}</tbody>
@@ -1344,7 +1563,7 @@ function renderRecordsTab() {
         return `<div class="chart-card">
           <div class="chart-header">
             <div class="chart-title" style="color:${st.color}"><span>${st.icon}</span><span>${st.name} — ${fmtNum(r0.distance)} متر</span></div>
-            <div style="font-size:12px;color:var(--muted);font-weight:600">${stu ? stu.name : '—'}</div>
+            <div style="font-size:12px;color:var(--muted);font-weight:600">${stu ? escapeHtml(stu.name) : '—'}</div>
           </div>
           <div class="chart-wrap">${renderLineChart(group, st.color)}</div>
           ${renderChartStats(group, st)}
@@ -1361,7 +1580,7 @@ function renderRecordsTab() {
   </div>`;
 }
 function renderPoolTab() {
-  const rate = db.pool_rate || DEFAULT_POOL_RATE;
+  const rate = db.pool_rate ?? DEFAULT_POOL_RATE;
   const { alloc, credit } = computeDebtAllocation();
   const debt = getPoolDebt(), paid = getPoolPaid();
   const balance = debt - paid, currentDebt = Math.max(0, balance), overpay = credit;
@@ -1440,7 +1659,7 @@ function renderPoolDebtsView() {
       <div class="session-date"><div class="day">${day}</div><div class="month">${month}</div></div>
       <div class="item-info">
         <h4>${dayTypeLabel(ses.day_type)} — ${toFaDate(ses.date)} ${isSettled ? '<span class="session-tag" style="background:rgba(16,185,129,.15);color:#059669">✅ تسویه</span>' : ''}</h4>
-        <p>${fmtNum(list.length)} شنا‌آموز × ${fmtMoney(db.pool_rate || DEFAULT_POOL_RATE)}</p>
+        <p>${fmtNum(list.length)} شنا‌آموز × ${fmtMoney(db.pool_rate ?? DEFAULT_POOL_RATE)}</p>
         ${!isSettled && paidAlloc > 0 ? `<p style="font-size:11px;color:#d97706;margin-top:3px">💳 پرداخت‌شده: ${fmtMoney(paidAlloc)} — باقی‌مانده: ${fmtMoney(remaining)}</p>` : ''}
       </div>
       <div>${isSettled ? `<span class="credit-badge green">✅ تسویه</span>` : `<span class="credit-badge red">${fmtMoney(remaining)}</span>`}</div>
@@ -1449,7 +1668,7 @@ function renderPoolDebtsView() {
       ${list.map(d => {
         const a = alloc[d.id] || { paid: 0, remaining: d.amount };
         const fullyPaid = a.remaining <= 0;
-        return `<div class="debt-detail-row"><span>${d.student_name}</span><span style="display:flex;gap:10px;align-items:center">
+        return `<div class="debt-detail-row"><span>${escapeHtml(d.student_name)}</span><span style="display:flex;gap:10px;align-items:center">
           ${fullyPaid ? `<span style="font-size:11px;color:#059669;font-weight:700">✅ تسویه</span>` :
             a.paid > 0 ? `<span style="font-size:11px;color:#d97706">پرداخت: ${fmtMoney(a.paid)}</span><b style="color:#dc2626">${fmtMoney(a.remaining)}</b>` :
             `<b style="color:#dc2626">${fmtMoney(a.remaining)}</b>`}
@@ -1469,7 +1688,7 @@ function renderPoolPaymentsView() {
   return `<div class="card">` + sorted.map(p => `
     <div class="list-item">
       <div class="item-avatar" style="background:linear-gradient(135deg,#10b981,#059669)">💳</div>
-      <div class="item-info"><h4>${fmtMoney(p.amount)}</h4><p>${toFaDate(p.date)}${p.note ? ' • ' + p.note : ''}</p>${p.receipt ? `<p style="font-size:11px;color:#059669">📎 فیش پیوست شده</p>` : ''}</div>
+      <div class="item-info"><h4>${fmtMoney(p.amount)}</h4><p>${toFaDate(p.date)}${p.note ? ' • ' + escapeHtml(p.note) : ''}</p>${p.receipt ? `<p style="font-size:11px;color:#059669">📎 فیش پیوست شده</p>` : ''}</div>
       <div class="item-actions">
         ${p.receipt ? `<img src="${p.receipt}" class="receipt-thumb" onclick="openReceipt(${p.id})" title="مشاهده فیش">` : ''}
         <button class="btn btn-danger btn-sm" onclick="confirmDeletePayment(${p.id})">حذف</button>
@@ -1483,7 +1702,7 @@ function openPoolRateModal() {
     <p class="desc">مبلغ پرداختی به استخر بابت هر جلسه × هر شنا‌آموز</p>
     <form id="rateForm">
       <div class="form-field" style="margin-bottom:12px"><label>نرخ (تومان)</label>
-        <input name="rate" type="number" required value="${db.pool_rate || DEFAULT_POOL_RATE}" min="0"></div>
+        <input name="rate" type="number" required value="${db.pool_rate ?? DEFAULT_POOL_RATE}" min="0"></div>
       <div class="modal-actions">
         <button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button>
         <button type="submit" class="btn btn-primary">ذخیره</button>
@@ -1492,7 +1711,7 @@ function openPoolRateModal() {
     m.querySelector('#rateForm').onsubmit = e => {
       e.preventDefault();
       const r = Number(new FormData(e.target).get('rate'));
-      if (!r || r < 0) return toast('مقدار نامعتبر', 'error');
+      if (!Number.isFinite(r) || r < 0) return toast('مقدار نامعتبر', 'error');
       db.pool_rate = r; saveDB();
       toast('نرخ به‌روزرسانی شد', 'success');
       closeModal(); renderCoachContent();
@@ -1500,7 +1719,7 @@ function openPoolRateModal() {
   });
 }
 function openAddPaymentModal() {
-  const today = new Date().toISOString().slice(0,10);
+  const today = localDateISO();
   const balance = getPoolBalance();
   const defaultAmount = balance > 0 ? Math.round(balance) : '';
   openModal(`
@@ -1542,7 +1761,7 @@ function openReceipt(pid) {
   if (!p || !p.receipt) return;
   openModal(`
     <h3>رسید پرداخت</h3>
-    <p class="desc">${toFaDate(p.date)} — ${fmtMoney(p.amount)}${p.note ? ' — ' + p.note : ''}</p>
+    <p class="desc">${toFaDate(p.date)} — ${fmtMoney(p.amount)}${p.note ? ' — ' + escapeHtml(p.note) : ''}</p>
     <div style="text-align:center"><img src="${p.receipt}" style="max-width:100%;border-radius:12px;max-height:60vh;border:1px solid var(--border)"></div>
     <div class="modal-actions" style="margin-top:14px">
       <button class="btn btn-danger btn-sm" onclick="confirmDeleteReceipt(${pid})">حذف فیش</button>
@@ -1576,7 +1795,7 @@ function renderSettingsTab() {
       </p>
       <div class="form-field" style="margin-bottom:10px">
         <label>Anon Key</label>
-        <input id="cloudKeyInput" type="text" placeholder="eyJhbGciOi..." value="${(storage.getItem('swim_cloud_anon_key')||'').replace(/"/g,'&quot;')}">
+        <input id="cloudKeyInput" type="text" placeholder="eyJhbGciOi..." value="${escapeHtml(storage.getItem('swim_cloud_anon_key')||'')}">
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-primary btn-sm" onclick="saveCloudKey()">ذخیره و اتصال</button>
@@ -1589,12 +1808,32 @@ function renderSettingsTab() {
       <div class="card-header"><div class="card-title">${I.settings} تنظیمات حساب مربی</div></div>
       <form id="coachSettingsForm">
         <div class="form-grid two">
-          <div class="form-field"><label>نام نمایشی</label><input name="name" value="${currentUser.name}" required></div>
-          <div class="form-field"><label>نام کاربری</label><input name="username" value="${currentUser.username}" required></div>
-          <div class="form-field"><label>رمز جدید (خالی=بدون تغییر)</label><input name="password" type="text" placeholder="رمز جدید..."></div>
-          <div class="form-field"><label>شماره تماس</label><input name="phone" value="${currentUser.phone || ''}"></div>
+          <div class="form-field"><label>نام نمایشی</label><input name="name" value="${escapeHtml(currentUser.name)}" required></div>
+          <div class="form-field"><label>نام کاربری</label><input name="username" value="${escapeHtml(currentUser.username)}" required></div>
+          <div class="form-field"><label>رمز جدید (خالی=بدون تغییر)</label><input name="password" type="password" autocomplete="new-password" placeholder="رمز جدید..."></div>
+          <div class="form-field"><label>شماره تماس</label><input name="phone" value="${escapeHtml(currentUser.phone || '')}"></div>
         </div>
         <button type="submit" class="btn btn-primary">ذخیره تغییرات</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">${escapeHtml('ویرایش تعهدنامه شناآموزان')}</div></div>
+      <p class="desc">${escapeHtml(`نسخه ${fmtNum(db.policy_version)} — تغییر متن، نسخهٔ تعهدنامه را افزایش می‌دهد.`)}</p>
+      <form id="policySettingsForm">
+        <div class="form-field" style="margin-bottom:12px">
+          <label for="policyTitleInput">${escapeHtml('عنوان تعهدنامه')}</label>
+          <input id="policyTitleInput" name="policy_title" required value="${escapeHtml(db.policy_title)}">
+        </div>
+        ${DEFAULT_POLICY_CLAUSES.map((clause, index) => `
+          <div class="form-field" style="margin-bottom:12px">
+            <label for="policyClause${index}">${escapeHtml(`بند ${index + 1}`)}</label>
+            <textarea id="policyClause${index}" name="clause_${index}" required rows="2" style="width:100%;padding:10px 11px;border:1.5px solid var(--border);border-radius:10px;font-size:13px;background:var(--input-bg);color:var(--text)">${escapeHtml(db.policy_clauses[index] || clause)}</textarea>
+          </div>`).join('')}
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" onclick="restoreDefaultPolicyForm()">${escapeHtml('بازگشت به متن پیش‌فرض')}</button>
+          <button type="submit" class="btn btn-primary">${escapeHtml('ذخیره تعهدنامه')}</button>
+        </div>
       </form>
     </div>
 
@@ -1626,24 +1865,48 @@ function renderSettingsTab() {
         <li>چهارشنبه: ۱.۵ جلسه کسر می‌شود.</li>
         <li>کنسلی از طرف مربی: بدون کسر اعتبار و برگشت بدهی استخر.</li>
         <li>تمدید = ۱۰ جلسه با شهریه ۸,۵۰۰,۰۰۰ تومان.</li>
-        <li><b>بدهی استخر:</b> هر جلسه × هر شنا‌آموز = ${fmtMoney(db.pool_rate || DEFAULT_POOL_RATE)}</li>
+        <li><b>بدهی استخر:</b> هر جلسه × هر شنا‌آموز = ${fmtMoney(db.pool_rate ?? DEFAULT_POOL_RATE)}</li>
       </ul>
     </div>`;
+}
+function restoreDefaultPolicyForm() {
+  const form = document.getElementById('policySettingsForm');
+  if (!form) return;
+  form.elements.namedItem('policy_title').value = DEFAULT_POLICY_TITLE;
+  DEFAULT_POLICY_CLAUSES.forEach((clause, index) => {
+    form.elements.namedItem(`clause_${index}`).value = clause;
+  });
+}
+function estimateTermEndDate(student) {
+  let remainingCredit = Number(student.credit);
+  if (!Number.isFinite(remainingCredit) || remainingCredit <= 0) return null;
+  const startDate = student.term_start_date || localDateISO();
+  let date = new Date(startDate + 'T12:00:00');
+  if (isNaN(date.getTime())) date = new Date(localDateISO() + 'T12:00:00');
+  while (remainingCredit > 0) {
+    if (date.getDay() === 0) remainingCredit -= 1;
+    else if (date.getDay() === 3) remainingCredit -= 1.5;
+    if (remainingCredit <= 0) return localDateISO(date);
+    date.setDate(date.getDate() + 1);
+  }
+  return null;
 }
 function renderStudent() {
   const stu = currentUser;
   const heldSessions = db.sessions.filter(s => s.status === 'held').sort((a,b) => b.date.localeCompare(a.date));
   const myRecords = db.records.filter(r => r.student_id === stu.id).sort((a,b) => b.date.localeCompare(a.date));
+  const termStartDate = stu.term_start_date || localDateISO();
+  const termEndDate = estimateTermEndDate(stu);
   const maxCredit = Math.max(10, Math.ceil(stu.credit || 0));
   const pct = Math.max(0, Math.min(1, (stu.credit || 0) / maxCredit));
   const circ = 2 * Math.PI * 42, dashOffset = circ * (1 - pct);
   app.innerHTML = `
     <div class="app">
       <header class="app-header">
-        <div class="brand"><div class="brand-logo">${I.wave}</div><div class="brand-text"><h2>پنل شنا‌آموز</h2><p>${stu.name}</p></div></div>
+        <div class="brand"><div class="brand-logo">${I.wave}</div><div class="brand-text"><h2>پنل شنا‌آموز</h2><p>${escapeHtml(stu.name)}</p></div></div>
         <div style="display:flex;gap:8px;align-items:center">
           ${themeIconBtn()}
-          <div class="user-chip"><div class="user-avatar">${initials(stu.name)}</div><div><div class="name">${stu.name}</div><div class="role">@${stu.username}</div></div></div>
+          <div class="user-chip"><div class="user-avatar">${initials(escapeHtml(stu.name))}</div><div><div class="name">${escapeHtml(stu.name)}</div><div class="role">@${escapeHtml(stu.username)}</div></div></div>
           <button class="btn btn-ghost btn-icon" onclick="logout()" title="خروج">${I.logout}</button>
         </div>
       </header>
@@ -1653,10 +1916,13 @@ function renderStudent() {
             <svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}"/></svg>
             <div class="inner"><div class="num">${fmtCredit(stu.credit)}</div><div class="unit">جلسه باقی‌مانده</div></div>
           </div>
-          <div><h2>سلام ${stu.name} 👋</h2><p>${stu.credit > 3 ? 'اعتبار شما کافی است.' : stu.credit > 0 ? 'اعتبار در حال اتمام است — برای تمدید تماس بگیرید.' : 'اعتبار تمام شده — تمدید کنید.'}</p></div>
+          <div><h2>سلام ${escapeHtml(stu.name)} 👋</h2><p>${stu.credit > 3 ? 'اعتبار شما کافی است.' : stu.credit > 0 ? 'اعتبار در حال اتمام است — برای تمدید تماس بگیرید.' : 'اعتبار تمام شده — تمدید کنید.'}</p>
+            <button type="button" class="btn btn-primary btn-sm" style="margin-top:8px" onclick="startStudentRenewal()">${escapeHtml('تمدید اعتبار / تمدید اشتراک')}</button>
+          </div>
         </div>
         <div class="info-grid">
-          <div class="info-tile"><div class="lbl">شروع ترم</div><div class="val">${toFaDate(stu.term_start_date)}</div></div>
+          <div class="info-tile"><div class="lbl">${escapeHtml('شروع ترم')}</div><div class="val">${toFaDate(termStartDate)}</div></div>
+          <div class="info-tile"><div class="lbl">${escapeHtml('پایان ترم (تخمینی)')}</div><div class="val">${toFaDate(termEndDate)}<small style="display:block;font-size:10px;color:var(--muted);line-height:1.5">${escapeHtml('در صورت کنسل نشدن جلسات از جانب مربی و استخر')}</small></div></div>
           <div class="info-tile"><div class="lbl">واریز شهریه</div><div class="val">${toFaDate(stu.payment_date)}</div></div>
           <div class="info-tile"><div class="lbl">شهریه</div><div class="val">${fmtMoney(stu.payment_amount)}</div></div>
           <div class="info-tile"><div class="lbl">جلسات برگزارشده</div><div class="val">${fmtNum(heldSessions.length)}</div></div>
@@ -1671,11 +1937,19 @@ function renderStudent() {
   renderStudentContent(myRecords, heldSessions);
 }
 function setStudentTab(t) { studentTab = t; renderStudent(); }
+function startStudentRenewal() {
+  if (!currentUser || currentUser.role !== 'student') return;
+  renderStudentRenewalPolicy(true);
+}
 function renderStudentContent(myRecords, heldSessions) {
   const el = document.getElementById('studentContent');
   if (!el) return;
   if (studentTab === 'home') {
-    el.innerHTML = `<div class="card">
+    const acceptedDate = currentUser.policy_accepted_at ? ` — ${toFaDate(currentUser.policy_accepted_at)}` : '';
+    const policyBadge = currentUser.policy_accepted === true
+      ? `<div style="margin-bottom:10px"><span class="credit-badge green">${escapeHtml(`تعهدنامه تأیید شده${acceptedDate}`)}</span></div>`
+      : '';
+    el.innerHTML = `${policyBadge}<div class="card">
       <div class="card-header"><div class="card-title">${I.calendar} تاریخچه جلسات</div></div>
       ${heldSessions.length === 0 ? `<div class="empty">${I.empty}<p>هنوز جلسه‌ای برگزار نشده</p></div>` :
       heldSessions.map(s => {
@@ -1729,16 +2003,22 @@ function renderStudentContent(myRecords, heldSessions) {
 }
 function openStudentModal(sid=null) {
   const s = sid ? db.users.find(u => u.id === sid) : null;
-  const today = new Date().toISOString().slice(0,10);
+  const today = localDateISO();
+  const insuranceStatus = s && ['unknown','valid','expired'].includes(s.insurance_status) ? s.insurance_status : 'unknown';
   openModal(`
     <h3>${s ? 'ویرایش شنا‌آموز و رمز' : 'افزودن شنا‌آموز جدید'}</h3>
     <p class="desc">${s ? 'می‌توانید نام کاربری و رمز را تغییر دهید.' : 'اعتبار اولیه ۱۰ جلسه.'}</p>
     <form id="studentForm">
       <div class="form-grid two">
-        <div class="form-field"><label>نام کامل *</label><input name="name" required value="${s?s.name:''}"></div>
-        <div class="form-field"><label>نام کاربری *</label><input name="username" required value="${s?s.username:''}" autocomplete="off"></div>
-        <div class="form-field"><label>رمز عبور ${s?'(خالی=بدون تغییر)':'*'}</label><input name="password" type="text" ${s?'':'required'} value="${s?s.password:''}"></div>
-        <div class="form-field"><label>تلفن</label><input name="phone" value="${s?(s.phone||''):''}"></div>
+        <div class="form-field"><label>نام کامل *</label><input name="name" required value="${s?escapeHtml(s.name):''}"></div>
+        <div class="form-field"><label>نام کاربری *</label><input name="username" required value="${s?escapeHtml(s.username):''}" autocomplete="off"></div>
+        <div class="form-field"><label>رمز عبور ${s?'(خالی=بدون تغییر)':'*'}</label><input name="password" type="password" autocomplete="new-password" ${s?'':'required'} value=""></div>
+        <div class="form-field"><label>تلفن</label><input name="phone" value="${s?escapeHtml(s.phone||''):''}"></div>
+        <div class="form-field"><label>${escapeHtml('وضعیت بیمه ورزشی')}</label><select name="insurance_status">
+          <option value="${escapeHtml('unknown')}" ${insuranceStatus==='unknown'?'selected':''}>${escapeHtml('نامشخص')}</option>
+          <option value="${escapeHtml('valid')}" ${insuranceStatus==='valid'?'selected':''}>${escapeHtml('معتبر')}</option>
+          <option value="${escapeHtml('expired')}" ${insuranceStatus==='expired'?'selected':''}>${escapeHtml('منقضی')}</option>
+        </select></div>
         <div class="form-field"><label>تاریخ شروع ترم *</label><input name="term_start_date" type="date" required value="${s?s.term_start_date:today}"></div>
         <div class="form-field"><label>تاریخ واریز شهریه *</label><input name="payment_date" type="date" required value="${s?s.payment_date:today}"></div>
         <div class="form-field" style="grid-column:1/-1"><label>مبلغ شهریه (تومان)</label><input name="payment_amount" type="number" required value="${s?s.payment_amount:8500000}"></div>
@@ -1756,12 +2036,12 @@ function openStudentModal(sid=null) {
     };
   });
 }
-function openRenewModal(sid) {
+function openRenewModal(sid, fromStudent=false) {
   const s = db.users.find(u => u.id === sid);
-  const today = new Date().toISOString().slice(0,10);
+  const today = localDateISO();
   openModal(`
     <h3>تمدید اعتبار</h3>
-    <p class="desc"><b>${s.name}</b> — اعتبار فعلی: ${fmtCredit(s.credit)} جلسه</p>
+    <p class="desc"><b>${escapeHtml(s.name)}</b> — اعتبار فعلی: ${fmtCredit(s.credit)} جلسه</p>
     <form id="renewForm">
       <div class="form-grid two">
         <div class="form-field"><label>تاریخ واریز *</label><input name="payment_date" type="date" required value="${today}"></div>
@@ -1776,7 +2056,14 @@ function openRenewModal(sid) {
     m.querySelector('#renewForm').onsubmit = e => {
       e.preventDefault();
       renewStudent(sid, Object.fromEntries(new FormData(e.target).entries()));
-      closeModal(); renderCoach();
+      closeModal();
+      if (fromStudent) {
+        const student = db.users.find(u => u.id === sid && u.role === 'student');
+        if (!student) return logout();
+        currentUser = student;
+        try { storage.setItem('swim_user_v4', JSON.stringify(student)); } catch(e) {}
+        renderStudent();
+      } else renderCoach();
     };
   });
 }
@@ -1784,7 +2071,7 @@ function openAdjustModal(sid) {
   const s = db.users.find(u => u.id === sid);
   openModal(`
     <h3>تنظیم دستی اعتبار</h3>
-    <p class="desc"><b>${s.name}</b> — اعتبار فعلی: ${fmtCredit(s.credit)} جلسه</p>
+    <p class="desc"><b>${escapeHtml(s.name)}</b> — اعتبار فعلی: ${fmtCredit(s.credit)} جلسه</p>
     <form id="adjForm">
       <div class="form-field" style="margin-bottom:12px"><label>مقدار تغییر (+ یا -)</label><input name="delta" type="number" step="0.5" required placeholder="مثال: 2 یا -1.5"></div>
       <div class="modal-actions">
@@ -1803,7 +2090,7 @@ function openAdjustModal(sid) {
   });
 }
 function openSessionModal() {
-  const today = new Date().toISOString().slice(0,10);
+  const today = localDateISO();
   openModal(`
     <h3>ایجاد جلسه جدید</h3>
     <p class="desc">فقط یکشنبه (۱ جلسه) و چهارشنبه (۱.۵ جلسه) مجاز هستند.</p>
@@ -1822,7 +2109,7 @@ function openSessionModal() {
   });
 }
 function openBulkSessionModal() {
-  const today = new Date().toISOString().slice(0,10);
+  const today = localDateISO();
   openModal(`
     <h3>ایجاد گروهی جلسات</h3>
     <p class="desc">در بازه انتخابی، همه یکشنبه‌ها و چهارشنبه‌ها ساخته می‌شوند.</p>
@@ -1841,11 +2128,14 @@ function openBulkSessionModal() {
       const f = new FormData(e.target);
       let cur = new Date(f.get('from') + 'T12:00:00');
       const end = new Date(f.get('to') + 'T12:00:00');
+      if (isNaN(cur.getTime()) || isNaN(end.getTime()) || cur > end) {
+        return toast('بازه تاریخی نامعتبر است', 'error');
+      }
       let added = 0;
       while (cur <= end) {
         const wd = cur.getDay();
         if (wd === 0 || wd === 3) {
-          const iso = cur.toISOString().slice(0,10);
+          const iso = localDateISO(cur);
           if (!db.sessions.find(s => s.date === iso)) {
             const dt = wd === 0 ? 'sunday' : 'wednesday';
             db.sessions.push({ id: db.nextId++, date: iso, day_type: dt, credit_value: creditValue(dt), status: 'scheduled', cancel_reason: '' });
@@ -1869,7 +2159,7 @@ function openAttendanceModal(sid) {
     <h3>ثبت حضور و غیاب</h3>
     <p class="desc">${dayTypeLabel(ses.day_type)} — ${toFaDate(ses.date)}</p>
     <div id="attList">
-      ${students.map(s => `<div class="attendance-row"><label><input type="checkbox" data-id="${s.id}" ${existing[s.id]?'checked':''}><span>${s.name}</span></label></div>`).join('')}
+      ${students.map(s => `<div class="attendance-row"><label><input type="checkbox" data-id="${s.id}" ${existing[s.id]?'checked':''}><span>${escapeHtml(s.name)}</span></label></div>`).join('')}
     </div>
     <div class="modal-actions">
       <button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button>
@@ -1878,19 +2168,19 @@ function openAttendanceModal(sid) {
 }
 function saveAttendanceUI(sid) {
   const items = [...document.querySelectorAll('#attList input[type=checkbox]')].map(c => ({student_id: Number(c.dataset.id), present: c.checked}));
-  saveAttendance(sid, items);
+  if (!saveAttendance(sid, items)) return;
   closeModal(); renderCoach();
 }
 function openRecordModal() {
   const students = db.users.filter(u => u.role === 'student');
-  const today = new Date().toISOString().slice(0,10);
+  const today = localDateISO();
   if (students.length === 0) return toast('ابتدا شنا‌آموز اضافه کنید', 'error');
   openModal(`
     <h3>ثبت رکورد شنا</h3>
     <p class="desc">زمان به ثانیه (45.2) یا دقیقه:ثانیه (1:23.45)</p>
     <form id="recForm">
       <div class="form-grid two">
-        <div class="form-field"><label>شنا‌آموز *</label><select name="student_id" required>${students.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select></div>
+        <div class="form-field"><label>شنا‌آموز *</label><select name="student_id" required>${students.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')}</select></div>
         <div class="form-field"><label>نوع شنا *</label><select name="stroke" required>${STROKES.map(st => `<option value="${st.key}">${st.icon} ${st.name}</option>`).join('')}</select></div>
         <div class="form-field"><label>مسافت *</label><select name="distance" required>${DISTANCES.map(d => `<option value="${d}">${d} متر</option>`).join('')}</select></div>
         <div class="form-field"><label>زمان *</label><input name="time" required placeholder="مثال: 45.2 یا 1:23.45"></div>
@@ -1913,13 +2203,29 @@ function openRecordModal() {
   });
 }
 document.addEventListener('submit', e => {
+  if (e.target && e.target.id === 'policySettingsForm') {
+    e.preventDefault();
+    const form = new FormData(e.target);
+    const title = String(form.get('policy_title') || '').trim();
+    const clauses = DEFAULT_POLICY_CLAUSES.map((_, index) => String(form.get(`clause_${index}`) || '').trim());
+    if (!title || clauses.some(clause => !clause)) return toast('عنوان و هر ۶ بند الزامی است', 'error');
+    db.policy_title = title;
+    db.policy_clauses = clauses;
+    db.policy_version = Math.max(1, Number(db.policy_version) || 1) + 1;
+    saveDB();
+    toast('تعهدنامه ذخیره شد', 'success');
+    renderCoachContent();
+    return;
+  }
   if (e.target && e.target.id === 'coachSettingsForm') {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.target).entries());
-    if (!d.name || !d.username) return toast('اطلاعات ناقص', 'error');
-    if (db.users.find(u => u.id !== currentUser.id && u.username === d.username)) return toast('نام کاربری تکراری', 'error');
-    currentUser.name = d.name.trim();
-    currentUser.username = d.username.trim();
+    const name = String(d.name || '').trim();
+    const username = String(d.username || '').trim();
+    if (!name || !username) return toast('اطلاعات ناقص', 'error');
+    if (db.users.find(u => u.id !== currentUser.id && u.username === username)) return toast('نام کاربری تکراری', 'error');
+    currentUser.name = name;
+    currentUser.username = username;
     currentUser.phone = d.phone || '';
     if (d.password && d.password.trim()) currentUser.password = d.password.trim();
     try { storage.setItem('swim_user_v4', JSON.stringify(currentUser)); } catch(e) {}
@@ -1936,6 +2242,9 @@ render();
   const TABLE_URL = CLOUD_ENDPOINT + '/rest/v1/swim_state';
   let cloudRowId = null;
   let syncing = false;
+  let pushing = false;
+  let activePush = null;
+  let hasPendingLocalChanges = false;
 
   function getCloudKey() {
     return (storage.getItem('swim_cloud_anon_key') || '').trim();
@@ -1950,78 +2259,113 @@ render();
   }
 
   async function pullCloud() {
-    if (!getCloudKey() || syncing) return;
+    if (!getCloudKey()) return false;
+    if (syncing || pushing) return false;
     syncing = true;
     try {
       const res = await fetch(TABLE_URL + '?select=id,data&order=id.desc&limit=1', { headers: cloudHeaders() });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const rows = await res.json();
-      if (rows && rows.length > 0) {
+      if (!Array.isArray(rows)) throw new Error('Invalid cloud response');
+      if (rows.length > 0) {
         cloudRowId = rows[0].id;
         const remote = rows[0].data;
-        if (remote && Array.isArray(remote.users)) {
-          const remoteHas = hasRealData(remote);
-          const localHas = hasRealData(db);
-          if (!remoteHas && localHas) {
-            await pushCloud();
-          } else if (remoteHas) {
-            db = normalizeDB(remote);
-            storage.setItem(DB_KEY, JSON.stringify(db));
-            if (currentUser) {
-              const fresh = db.users.find(u => u.id === currentUser.id);
-              if (fresh) { currentUser = fresh; render(); }
-              else logout();
-            }
+        if (!remote || !Array.isArray(remote.users)) throw new Error('Invalid cloud data');
+        if (pushing) return false;
+        const remoteHas = hasRealData(remote);
+        const localHas = hasRealData(db);
+        const localUpdated = Date.parse(db.updated_at || '') || 0;
+        const remoteUpdated = Date.parse(remote.updated_at || '') || 0;
+        if (hasPendingLocalChanges || (localHas && (!remoteHas || localUpdated > remoteUpdated))) {
+          if (!await pushCloud()) throw new Error('Cloud upload failed');
+        } else if (remoteHas) {
+          db = normalizeDB(remote);
+          storage.setItem(DB_KEY, JSON.stringify(db));
+          if (currentUser) {
+            const fresh = db.users.find(u => u.id === currentUser.id);
+            if (fresh) { currentUser = fresh; render(); }
+            else logout();
           }
         }
       } else {
-        await pushCloud();
+        if (!await pushCloud()) throw new Error('Cloud upload failed');
       }
+      return true;
     } catch(e) {
       console.warn('Cloud pull error:', e);
+      return false;
     } finally {
       syncing = false;
     }
   }
 
   async function pushCloud() {
-    if (!getCloudKey()) return;
-    try {
-      if (cloudRowId == null) {
-        const getRes = await fetch(TABLE_URL + '?select=id&limit=1', { headers: cloudHeaders() });
-        if (getRes.ok) {
+    if (!getCloudKey()) return false;
+    if (activePush) return activePush;
+    pushing = true;
+    const operation = (async () => {
+      const snapshot = JSON.stringify({ data: db });
+      try {
+        if (cloudRowId == null) {
+          const getRes = await fetch(TABLE_URL + '?select=id&limit=1', { headers: cloudHeaders() });
+          if (!getRes.ok) throw new Error('HTTP ' + getRes.status);
           const existing = await getRes.json();
-          if (existing && existing.length > 0) cloudRowId = existing[0].id;
+          if (!Array.isArray(existing)) throw new Error('Invalid cloud response');
+          if (existing.length > 0) cloudRowId = existing[0].id;
         }
-      }
-      if (cloudRowId != null) {
-        const res = await fetch(TABLE_URL + '?id=eq.' + cloudRowId, {
-          method: 'PATCH',
-          headers: cloudHeaders({ 'Prefer': 'return=minimal' }),
-          body: JSON.stringify({ data: db })
+        if (cloudRowId != null) {
+          const res = await fetch(TABLE_URL + '?id=eq.' + cloudRowId, {
+            method: 'PATCH',
+            headers: cloudHeaders({ 'Prefer': 'return=minimal' }),
+            body: snapshot
+          });
+          if (res.ok) {
+            if (snapshot === JSON.stringify({ data: db })) hasPendingLocalChanges = false;
+            return true;
+          }
+        }
+        const res2 = await fetch(TABLE_URL, {
+          method: 'POST',
+          headers: cloudHeaders({ 'Prefer': 'return=representation' }),
+          body: snapshot
         });
-        if (res.ok) return;
+        if (res2.ok) {
+          const created = await res2.json();
+          if (Array.isArray(created) && created[0] && created[0].id) cloudRowId = created[0].id;
+          if (snapshot === JSON.stringify({ data: db })) hasPendingLocalChanges = false;
+          return true;
+        }
+        throw new Error('HTTP ' + res2.status);
+      } catch(e) {
+        console.warn('Cloud push error:', e);
+        return false;
       }
-      const res2 = await fetch(TABLE_URL, {
-        method: 'POST',
-        headers: cloudHeaders({ 'Prefer': 'return=representation' }),
-        body: JSON.stringify({ data: db })
-      });
-      if (res2.ok) {
-        const created = await res2.json();
-        if (Array.isArray(created) && created[0] && created[0].id) cloudRowId = created[0].id;
+    })();
+    activePush = operation;
+    try {
+      return await operation;
+    } finally {
+      if (activePush === operation) {
+        activePush = null;
+        pushing = false;
       }
-    } catch(e) {
-      console.warn('Cloud push error:', e);
     }
   }
 
   const originalSaveDB = saveDB;
   let pushTimer = null;
   saveDB = function() {
+    db.updated_at = new Date().toISOString();
     const ok = originalSaveDB();
+    hasPendingLocalChanges = true;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(() => { pushCloud(); }, 500);
+    return ok;
+  };
+  window.forcePushCloud = async function() {
+    clearTimeout(pushTimer);
+    let ok = await pushCloud();
+    if (ok && hasPendingLocalChanges) ok = await pushCloud();
     return ok;
   };
 
@@ -2032,19 +2376,19 @@ render();
     if (!k) return toast('کلید را وارد کنید', 'error');
     storage.setItem('swim_cloud_anon_key', k);
     toast('کلید ذخیره شد — در حال همگام‌سازی...', 'success');
-    await pullCloud();
-    toast('همگام‌سازی انجام شد ✅', 'success');
+    const ok = await pullCloud();
+    toast(ok ? 'همگام‌سازی انجام شد ✅' : 'همگام‌سازی ناموفق بود — کلید و دسترسی سرور را بررسی کنید', ok ? 'success' : 'error');
     renderCoachContent();
   };
   window.pullCloudNow = async function() {
-    await pullCloud();
-    toast('همگام‌سازی مجدد انجام شد', 'success');
+    const ok = await pullCloud();
+    toast(ok ? 'همگام‌سازی مجدد انجام شد' : 'همگام‌سازی ناموفق بود', ok ? 'success' : 'error');
     renderCoachContent();
   };
 
   pullCloud();
   setInterval(() => {
-    if (document.visibilityState === 'visible' && !syncing) pullCloud();
+    if (document.visibilityState === 'visible' && !syncing && !pushing) pullCloud();
   }, 15000);
 })();
 </script>
