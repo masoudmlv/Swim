@@ -187,7 +187,7 @@ html[data-theme="dark"] .session-status.scheduled{background:rgba(245,158,11,.2)
 
 .modal-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);
   display:flex;align-items:center;justify-content:center;padding:16px;z-index:100}
-.modal{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:22px;width:100%;max-width:500px;
+.modal{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:22px;width:100%;max-width:540px;
   max-height:88vh;overflow-y:auto;box-shadow:0 25px 50px rgba(15,23,42,.35)}
 .modal h3{font-size:17px;font-weight:700;margin-bottom:6px}
 .modal .desc{font-size:13px;color:var(--muted);margin-bottom:16px}
@@ -197,7 +197,7 @@ html[data-theme="dark"] .session-status.scheduled{background:rgba(245,158,11,.2)
 .form-field label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
 .form-field input,.form-field select,.form-field textarea{width:100%;padding:10px 11px;
   border:1.5px solid var(--border);border-radius:10px;font-size:13px;background:var(--input-bg);color:var(--text)}
-.form-field input:focus,.form-field select:focus{outline:none;border-color:var(--primary)}
+.form-field input:focus,.form-field select:focus,.form-field textarea:focus{outline:none;border-color:var(--primary)}
 .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
 .attendance-row{display:flex;align-items:center;padding:10px 12px;border-radius:10px;
   background:var(--sub-bg);margin-bottom:6px}
@@ -835,9 +835,35 @@ function confirmDeletePayment(pid) { confirmDialog('حذف پرداخت','حذف
 function confirmDeleteReceipt(pid) { confirmDialog('حذف فیش','حذف شود؟',()=>{const p=(db.pool_payments||[]).find(x=>x.id===pid);if(p){p.receipt=null;saveDB();toast('حذف شد','success');closeModal();renderCoachContent();}},true); }
 function toggleDebtDetail(sid) { const el=document.getElementById('debtDetail'+sid); if(el)el.classList.toggle('hidden'); }
 
+function openPolicyModal() {
+  const clauses = Array.isArray(db.policy_clauses) ? db.policy_clauses : DEFAULT_POLICY_CLAUSES;
+  openModal(`<h3>📜 ویرایش تعهدنامه و دستورالعمل‌ها</h3><p class="desc">نسخه فعلی: ${fmtNum(db.policy_version || 1)}</p><form id="policyForm"><div class="form-field"><label>عنوان تعهدنامه</label><input name="policy_title" required value="${escapeHtml(db.policy_title || DEFAULT_POLICY_TITLE)}"></div><div class="form-grid">${clauses.map((c,i)=>`<div class="form-field"><label>بند ${fmtNum(i+1)}</label><textarea name="clause_${i}" rows="2" required>${escapeHtml(c)}</textarea></div>`).join('')}</div><label class="attendance-row"><input type="checkbox" name="bump_version" checked><span>الزام شنا‌آموزان به تأیید مجدد در ورود بعدی</span></label><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ذخیره تعهدنامه</button></div></form>`, m => {
+    m.querySelector('#policyForm').onsubmit = e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const title = String(fd.get('policy_title') || '').trim();
+      if (!title) return toast('عنوان را وارد کنید', 'error');
+      db.policy_title = title;
+      db.policy_clauses = DEFAULT_POLICY_CLAUSES.map((def, i) => String(fd.get('clause_' + i) || '').trim() || def);
+      if (fd.get('bump_version')) db.policy_version = (Number(db.policy_version) || 1) + 1;
+      saveDB(); closeModal(); toast('تعهدنامه ذخیره شد', 'success'); renderCoachContent();
+    };
+  });
+}
+
 function downloadBackup() {
   const data = JSON.stringify(db, null, 2);
-  openModal(`<h3>💾 بکاپ‌گیری</h3><textarea readonly style="width:100%;height:140px;font-size:11px;font-family:monospace;border:1px solid var(--border);border-radius:10px;padding:8px;direction:ltr;background:var(--input-alt);color:var(--text)">${escapeHtml(data)}</textarea><div class="modal-actions"><button class="btn btn-primary" onclick="navigator.clipboard?.writeText(document.querySelector('.modal textarea').value).then(()=>toast('کپی شد','success'))">کپی</button><button class="btn btn-ghost" onclick="closeModal()">بستن</button></div>`);
+  const filename = `swim-backup-${localDateISO()}.json`;
+  const blob = new Blob([data], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  toast('فایل بکاپ دانلود شد', 'success');
 }
 function openRestoreModal() {
   openModal(`<h3>بازیابی از بکاپ</h3><form id="restoreForm"><div class="form-field"><label>فایل JSON</label><input type="file" name="file" accept=".json,application/json" required></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">بازیابی</button></div></form>`, m => {
@@ -943,7 +969,7 @@ function renderApprovalsTab() {
 function renderStudentsTab() {
   const q = studentSearch.trim().toLowerCase();
   const students = db.users.filter(u=>u.role==='student'&&(!q||u.name.toLowerCase().includes(q)||u.username.toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'fa'));
-  return `<div class="card"><div class="card-header"><div class="card-title">${I.users} شنا‌آموزان (${fmtNum(students.length)})</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="exportStudentsCSV()">📥 خروجی CSV</button><button class="btn btn-primary btn-sm" onclick="openStudentModal()">${I.plus} افزودن شنا‌آموز</button></div></div><input class="search-input" placeholder="جستجو..." value="${escapeHtml(studentSearch)}" oninput="studentSearch=this.value; renderCoachContent()">${students.length===0?`<div class="empty">${I.empty}<p>شنا‌آموزی یافت نشد</p></div>`:students.map(s=>{const cc=s.credit<=0.5?'red':s.credit<=3?'amber':'green';return `<div class="list-item ${!s.active?'disabled':''}"><div class="item-avatar">${initials(s.name)}</div><div class="item-info"><h4>${escapeHtml(s.name)}</h4><p>نام کاربری: <b>${escapeHtml(s.username)}</b></p><div class="item-meta"><span>شروع ترم: ${toFaDate(s.term_start_date)}</span><span>واریز شهریه: ${toFaDate(s.payment_date)} — ${fmtMoney(s.payment_amount)}</span></div></div><div class="item-actions"><span class="credit-badge ${cc}">${fmtCredit(s.credit)} جلسه</span><button class="btn btn-primary btn-sm" onclick="openSessionModal(${s.id})">+ جلسه اختصاصی</button><button class="btn btn-success btn-sm" onclick="openRenewModal(${s.id})">تمدید</button><button class="btn btn-ghost btn-sm" onclick="openAdjustModal(${s.id})">+/-</button><button class="btn btn-ghost btn-sm" onclick="openStudentModal(${s.id})">${I.edit} ویرایش</button><button class="btn btn-ghost btn-sm" onclick="toggleStudent(${s.id})">${s.active?'غیرفعال':'فعال'}</button><button class="btn btn-warning btn-sm" onclick="askResetStudentPolicy(${s.id})" ${s.policy_accepted?'':'disabled'}>ریست تعهدنامه</button><button class="btn btn-danger btn-sm" onclick="confirmDialog('حذف','حذف شود؟',()=>{deleteStudent(${s.id});renderCoach();},true)">حذف</button></div></div>`;}).join('')}</div>`;
+  return `<div class="card"><div class="card-header"><div class="card-title">${I.users} شنا‌آموزان (${fmtNum(students.length)})</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="exportStudentsCSV()">📥 خروجی CSV</button><button class="btn btn-primary btn-sm" onclick="openStudentModal()">${I.plus} افزودن شنا‌آموز</button></div></div><input class="search-input" placeholder="جستجو..." value="${escapeHtml(studentSearch)}" oninput="studentSearch=this.value; renderCoachContent()">${students.length===0?`<div class="empty">${I.empty}<p>شنا‌آموزی یافت نشد</p></div>`:students.map(s=>{const cc=s.credit<=0.5?'red':s.credit<=3?'amber':'green';const polOk=s.policy_accepted&&s.policy_accepted_version>=db.policy_version;return `<div class="list-item ${!s.active?'disabled':''}"><div class="item-avatar">${initials(s.name)}</div><div class="item-info"><h4>${escapeHtml(s.name)}</h4><p>نام کاربری: <b>${escapeHtml(s.username)}</b> • تعهدنامه: ${polOk?'✅ تأییدشده':'⏳ در انتظار'}</p><div class="item-meta"><span>شروع ترم: ${toFaDate(s.term_start_date)}</span><span>واریز شهریه: ${toFaDate(s.payment_date)} — ${fmtMoney(s.payment_amount)}</span></div></div><div class="item-actions"><span class="credit-badge ${cc}">${fmtCredit(s.credit)} جلسه</span><button class="btn btn-primary btn-sm" onclick="openSessionModal(${s.id})">+ جلسه اختصاصی</button><button class="btn btn-success btn-sm" onclick="openRenewModal(${s.id})">تمدید</button><button class="btn btn-ghost btn-sm" onclick="openAdjustModal(${s.id})">+/-</button><button class="btn btn-ghost btn-sm" onclick="openStudentModal(${s.id})">${I.edit} ویرایش</button><button class="btn btn-ghost btn-sm" onclick="toggleStudent(${s.id})">${s.active?'غیرفعال':'فعال'}</button><button class="btn btn-warning btn-sm" onclick="askResetStudentPolicy(${s.id})" ${s.policy_accepted?'':'disabled'}>ریست تعهدنامه</button><button class="btn btn-danger btn-sm" onclick="confirmDialog('حذف','حذف شود؟',()=>{deleteStudent(${s.id});renderCoach();},true)">حذف</button></div></div>`;}).join('')}</div>`;
 }
 function renderSessionsTab() {
   const students = db.users.filter(u=>u.role==='student').sort((a,b)=>a.name.localeCompare(b.name,'fa'));
@@ -999,7 +1025,9 @@ function openAddPaymentModal() {
 function openReceipt(pid) { const p=(db.pool_payments||[]).find(x=>x.id===pid); if(!p||!p.receipt)return; openModal(`<h3>رسید</h3><img src="${p.receipt}" style="max-width:100%;border-radius:12px"><div class="modal-actions"><button class="btn btn-danger btn-sm" onclick="confirmDeleteReceipt(${pid})">حذف فیش</button><button class="btn btn-ghost" onclick="closeModal()">بستن</button></div>`); }
 function renderSettingsTab() {
   const curTheme = getTheme();
+  const clauses = Array.isArray(db.policy_clauses) ? db.policy_clauses : DEFAULT_POLICY_CLAUSES;
   return `<div class="card"><div class="card-header"><div class="card-title">🎨 ظاهر</div></div><div class="theme-options"><button type="button" class="theme-option ${curTheme==='light'?'active':''}" onclick="setTheme('light')"><span class="ico">☀️</span><span class="txt">تم روز</span></button><button type="button" class="theme-option ${curTheme==='dark'?'active':''}" onclick="setTheme('dark')"><span class="ico">🌙</span><span class="txt">تم شب</span></button></div></div>
+  <div class="card"><div class="card-header"><div class="card-title">📜 تعهدنامه و دستورالعمل‌ها (نسخه ${fmtNum(db.policy_version || 1)})</div><button class="btn btn-primary btn-sm" onclick="openPolicyModal()">${I.edit} ویرایش تعهدنامه</button></div><div style="font-weight:700;margin-bottom:6px">${escapeHtml(db.policy_title || DEFAULT_POLICY_TITLE)}</div><ol style="padding-right:20px;font-size:13px;color:var(--text-soft)">${clauses.map(c=>`<li style="margin-bottom:4px">${escapeHtml(c)}</li>`).join('')}</ol></div>
   <div class="card"><div class="card-header"><div class="card-title">☁️ همگام‌سازی ابری</div></div><div class="form-field"><label>Anon Key</label><input id="cloudKeyInput" value="${escapeHtml(storage.getItem('swim_cloud_anon_key')||'')}"></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="saveCloudKey()">ذخیره</button><button class="btn btn-ghost btn-sm" onclick="pullCloudNow().then(()=>renderCoachContent())">همگام‌سازی</button></div></div>
   <div class="card"><div class="card-header"><div class="card-title">💾 بکاپ</div></div><div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" onclick="downloadBackup()">بکاپ</button><button class="btn btn-warning btn-sm" onclick="openRestoreModal()">بازیابی</button></div></div>`;
 }
@@ -1145,5 +1173,3 @@ render();
 </script>
 </body>
 </html>
-
-```
