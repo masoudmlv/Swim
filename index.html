@@ -2393,4 +2393,58 @@ render();
 })();
 </script>
 </body>
+  <script>
+// پچ ۱: اصلاح دکمه تم روز/شب و جلوگیری از تیره شدن اجباری مرورگر
+(function(){
+  var st = document.createElement('style');
+  st.textContent = 'html[data-theme="light"]{color-scheme:only light!important;}html[data-theme="dark"]{color-scheme:only dark!important;}';
+  document.head.appendChild(st);
+
+  window.setTheme = function(mode){
+    var m = mode === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', m);
+    var meta = document.getElementById('colorSchemeMeta');
+    if (meta) meta.setAttribute('content', m === 'dark' ? 'only dark' : 'only light');
+    try { localStorage.setItem('swim_theme', m); } catch(e){}
+    if (typeof render === 'function') render();
+  };
+  window.toggleTheme = function(){
+    var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    window.setTheme(cur === 'dark' ? 'light' : 'dark');
+  };
+})();
+</script>
+
+<script>
+// پچ ۲: نمایش زیرتب‌ها و لیست بدهی‌ها/پرداخت‌ها در تب مالی استخر
+(function(){
+  function patchPoolContent(){
+    if (typeof coachTab === 'undefined' || coachTab !== 'pool') return;
+    var host = document.getElementById('coachContent');
+    if (!host) return;
+    var sub = document.getElementById('poolSubContent');
+    if (!sub) {
+      var box = document.createElement('div');
+      box.innerHTML =
+        '<div class="sub-tabs">' +
+          '<button class="sub-tab ' + (poolView==='debts'?'active':'') + '" onclick="poolView=\'debts\'; renderCoachContent()">📋 بدهی‌های باز</button>' +
+          '<button class="sub-tab ' + (poolView==='payments'?'active':'') + '" onclick="poolView=\'payments\'; renderCoachContent()">💳 پرداخت‌ها</button>' +
+        '</div>' +
+        '<div id="poolSubContent"></div>';
+      host.appendChild(box);
+      sub = document.getElementById('poolSubContent');
+    }
+    if (sub && typeof renderPoolDebtsView === 'function' && typeof renderPoolPaymentsView === 'function') {
+      sub.innerHTML = (poolView === 'payments') ? renderPoolPaymentsView() : renderPoolDebtsView();
+    }
+  }
+
+  var orig = window.renderCoachContent;
+  window.renderCoachContent = function(){
+    if (typeof orig === 'function') orig();
+    patchPoolContent();
+  };
+  setTimeout(function(){ if (typeof render === 'function') render(); }, 400);
+})();
+</script>
 </html>
