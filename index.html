@@ -204,7 +204,6 @@ html[data-theme="dark"] .session-status.scheduled{background:rgba(245,158,11,.2)
 .attendance-row label{display:flex;align-items:center;gap:10px;cursor:pointer;flex:1;font-size:13px;font-weight:500}
 .attendance-row input[type=checkbox]{width:19px;height:19px;accent-color:var(--success)}
 
-/* Jalali Calendar Picker */
 .jdp-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
   padding:10px 12px;border:1.5px solid var(--border);border-radius:10px;font-size:13px;
   background:var(--input-bg);color:var(--text);transition:all .18s}
@@ -277,7 +276,7 @@ html[data-theme="dark"] .session-status.scheduled{background:rgba(245,158,11,.2)
 
 .toast-container{position:fixed;bottom:20px;left:20px;z-index:300;display:flex;flex-direction:column;gap:8px}
 .toast{background:#0f172a;color:#fff;padding:11px 16px;border-radius:11px;
-  font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.28);display:flex;align-items:center;gap:8px;max-width:320px}
+  font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.28);display:flex;align-items:center;gap:8px;max-width:340px}
 .toast.success{background:#059669}.toast.error{background:#dc2626}.toast.warning{background:#d97706}
 
 .chart-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;
@@ -387,9 +386,6 @@ const DISTANCES = [25, 50, 100, 200, 400];
 const FA_MONTHS = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
 const FA_WEEKDAYS_SHORT = ['ش','ی','د','س','چ','پ','ج'];
 
-// ============================================================
-// تبدیل دقیق شمسی ↔ میلادی با JDN (بدون خطای روز هفته)
-// ============================================================
 function toEnDigits(str) {
   return String(str || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
     .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
@@ -397,12 +393,7 @@ function toEnDigits(str) {
 function isJalaliLeap(jy) {
   const breaks = [-61,9,38,199,426,686,756,818,1111,1181,1210,1635,2060,2097,2192,2262,2324,2394,2456,3178];
   let jp = breaks[0], jump = 0;
-  for (let i = 1; i < breaks.length; i++) {
-    const jm = breaks[i];
-    jump = jm - jp;
-    if (jy < jm) break;
-    jp = jm;
-  }
+  for (let i = 1; i < breaks.length; i++) { const jm = breaks[i]; jump = jm - jp; if (jy < jm) break; jp = jm; }
   let n = jy - jp;
   if (jump - n < 6) n = n - jump + Math.floor((jump + 4) / 33) * 33;
   let leap = (((n + 1) % 33) - 1) % 4;
@@ -416,33 +407,18 @@ function jalaliMonthDays(jy, jm) {
   return 30;
 }
 function gregorianToJdn(gy, gm, gd) {
-  const a = Math.floor((14 - gm) / 12);
-  const y = gy + 4800 - a;
-  const m = gm + 12 * a - 3;
+  const a = Math.floor((14 - gm) / 12), y = gy + 4800 - a, m = gm + 12 * a - 3;
   return gd + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
 }
 function jdnToGregorian(jdn) {
-  let a = jdn + 32044;
-  let b = Math.floor((4 * a + 3) / 146097);
-  let c = a - Math.floor((146097 * b) / 4);
-  let d = Math.floor((4 * c + 3) / 1461);
-  let e = c - Math.floor((1461 * d) / 4);
-  let m = Math.floor((5 * e + 2) / 153);
-  const day = e - Math.floor((153 * m + 2) / 5) + 1;
-  const month = m + 3 - 12 * Math.floor(m / 10);
-  const year = 100 * b + d - 4800 + Math.floor(m / 10);
-  return { gy: year, gm: month, gd: day };
+  let a = jdn + 32044, b = Math.floor((4 * a + 3) / 146097), c = a - Math.floor((146097 * b) / 4);
+  let d = Math.floor((4 * c + 3) / 1461), e = c - Math.floor((1461 * d) / 4), m = Math.floor((5 * e + 2) / 153);
+  return { gy: 100 * b + d - 4800 + Math.floor(m / 10), gm: m + 3 - 12 * Math.floor(m / 10), gd: e - Math.floor((153 * m + 2) / 5) + 1 };
 }
 function jalaliToJdn(jy, jm, jd) {
   const breaks = [-61,9,38,199,426,686,756,818,1111,1181,1210,1635,2060,2097,2192,2262,2324,2394,2456,3178];
   let gy = jy + 621, leapJ = -14, jp = breaks[0], jump = 0;
-  for (let i = 1; i < breaks.length; i++) {
-    const jmB = breaks[i];
-    jump = jmB - jp;
-    if (jy < jmB) break;
-    leapJ += Math.floor(jump / 33) * 8 + Math.floor((jump % 33) / 4);
-    jp = jmB;
-  }
+  for (let i = 1; i < breaks.length; i++) { const jmB = breaks[i]; jump = jmB - jp; if (jy < jmB) break; leapJ += Math.floor(jump / 33) * 8 + Math.floor((jump % 33) / 4); jp = jmB; }
   let n = jy - jp;
   leapJ += Math.floor(n / 33) * 8 + Math.floor(((n % 33) + 3) / 4);
   if (jump % 33 === 4 && jump - n === 4) leapJ += 1;
@@ -458,30 +434,15 @@ function jdnToJalali(jdn) {
   let gy = g.gy, jy = gy - 621;
   const breaks = [-61,9,38,199,426,686,756,818,1111,1181,1210,1635,2060,2097,2192,2262,2324,2394,2456,3178];
   let leapJ = -14, jp = breaks[0], jump = 0;
-  for (let i = 1; i < breaks.length; i++) {
-    const jmB = breaks[i];
-    jump = jmB - jp;
-    if (jy < jmB) break;
-    leapJ += Math.floor(jump / 33) * 8 + Math.floor((jump % 33) / 4);
-    jp = jmB;
-  }
+  for (let i = 1; i < breaks.length; i++) { const jmB = breaks[i]; jump = jmB - jp; if (jy < jmB) break; leapJ += Math.floor(jump / 33) * 8 + Math.floor((jump % 33) / 4); jp = jmB; }
   let n = jy - jp;
   leapJ += Math.floor(n / 33) * 8 + Math.floor(((n % 33) + 3) / 4);
   if (jump % 33 === 4 && jump - n === 4) leapJ += 1;
   const leapG = Math.floor(gy / 4) - Math.floor((Math.floor(gy / 100) + 1) * 3 / 4) - 150;
   const march = 20 + leapJ - leapG;
-  const jdn1f = gregorianToJdn(gy, 3, march);
-  let k = jdn - jdn1f;
-  let jm, jd;
-  if (k >= 0) {
-    if (k <= 185) { jm = 1 + Math.floor(k / 31); jd = (k % 31) + 1; }
-    else { k -= 186; jm = 7 + Math.floor(k / 30); jd = (k % 30) + 1; }
-  } else {
-    jy -= 1;
-    k += isJalaliLeap(jy) ? 366 : 365;
-    if (k <= 185) { jm = 1 + Math.floor(k / 31); jd = (k % 31) + 1; }
-    else { k -= 186; jm = 7 + Math.floor(k / 30); jd = (k % 30) + 1; }
-  }
+  let k = jdn - gregorianToJdn(gy, 3, march), jm, jd;
+  if (k >= 0) { if (k <= 185) { jm = 1 + Math.floor(k / 31); jd = (k % 31) + 1; } else { k -= 186; jm = 7 + Math.floor(k / 30); jd = (k % 30) + 1; } }
+  else { jy -= 1; k += isJalaliLeap(jy) ? 366 : 365; if (k <= 185) { jm = 1 + Math.floor(k / 31); jd = (k % 31) + 1; } else { k -= 186; jm = 7 + Math.floor(k / 30); jd = (k % 30) + 1; } }
   return { jy, jm, jd };
 }
 function gregorianToJalali(isoDate) {
@@ -491,121 +452,54 @@ function gregorianToJalali(isoDate) {
   return `${jy}/${String(jm).padStart(2,'0')}/${String(jd).padStart(2,'0')}`;
 }
 function jalaliToGregorian(jStr) {
-  const clean = toEnDigits(String(jStr || '')).trim().replace(/-/g, '/');
-  const parts = clean.split('/').map(Number);
+  const parts = toEnDigits(String(jStr || '')).trim().replace(/-/g, '/').split('/').map(Number);
   if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) return null;
   const [jy, jm, jd] = parts;
   if (jy < 1200 || jy > 1600 || jm < 1 || jm > 12 || jd < 1 || jd > jalaliMonthDays(jy, jm)) return null;
   const g = jdnToGregorian(jalaliToJdn(jy, jm, jd));
   return `${g.gy}-${String(g.gm).padStart(2,'0')}-${String(g.gd).padStart(2,'0')}`;
 }
-function jalaliWeekdayIndex(jy, jm, jd) {
-  return (jalaliToJdn(jy, jm, jd) + 2) % 7;
-}
-function jalaliDateInput(name, isoValue, extraAttrs = '') {
+function jalaliWeekdayIndex(jy, jm, jd) { return (jalaliToJdn(jy, jm, jd) + 2) % 7; }
+function jalaliDateInput(name, isoValue) {
   const jVal = gregorianToJalali(isoValue || localDateISO()) || gregorianToJalali(localDateISO());
   const id = 'jdp_' + name + '_' + Math.random().toString(36).slice(2, 7);
-  return `
-    <div class="jdp-wrap" ${extraAttrs}>
-      <input type="hidden" id="${id}" name="${name}" value="${escapeHtml(jVal)}">
-      <button type="button" class="jdp-btn" onclick="openJalaliCalendar('${id}')">
-        <span class="val" id="${id}_label">${escapeHtml(toFaDigits(jVal))}</span>
-        <span>📅</span>
-      </button>
-    </div>`;
+  return `<div class="jdp-wrap"><input type="hidden" id="${id}" name="${name}" value="${escapeHtml(jVal)}"><button type="button" class="jdp-btn" onclick="openJalaliCalendar('${id}')"><span class="val" id="${id}_label">${escapeHtml(toFaDigits(jVal))}</span><span>📅</span></button></div>`;
 }
 function openJalaliCalendar(inputId) {
-  const hidden = document.getElementById(inputId);
-  if (!hidden) return;
+  const hidden = document.getElementById(inputId); if (!hidden) return;
   document.querySelectorAll('.jdp-backdrop').forEach(el => el.remove());
-
   const todayJ = gregorianToJalali(localDateISO()).split('/').map(Number);
   const currentParts = (hidden.value || '').split('/').map(Number);
   let selectedJ = currentParts.length === 3 && currentParts.every(n => Number.isFinite(n)) ? currentParts : [...todayJ];
-  let viewYear = selectedJ[0];
-  let viewMonth = selectedJ[1];
-
-  const backdrop = document.createElement('div');
-  backdrop.className = 'jdp-backdrop';
-  backdrop.innerHTML = `<div class="jdp-popup" role="dialog" aria-label="انتخاب تاریخ شمسی"></div>`;
+  let viewYear = selectedJ[0], viewMonth = selectedJ[1];
+  const backdrop = document.createElement('div'); backdrop.className = 'jdp-backdrop';
+  backdrop.innerHTML = `<div class="jdp-popup" role="dialog"></div>`;
   const popup = backdrop.querySelector('.jdp-popup');
   backdrop.addEventListener('click', e => { if (e.target === backdrop) backdrop.remove(); });
-
   function paint() {
-    const years = [];
-    for (let y = todayJ[0] - 10; y <= todayJ[0] + 5; y++) years.push(y);
-    const firstDow = jalaliWeekdayIndex(viewYear, viewMonth, 1);
-    const daysInMonth = jalaliMonthDays(viewYear, viewMonth);
-    const cells = [];
-
+    const years = []; for (let y = todayJ[0] - 10; y <= todayJ[0] + 5; y++) years.push(y);
+    const firstDow = jalaliWeekdayIndex(viewYear, viewMonth, 1), daysInMonth = jalaliMonthDays(viewYear, viewMonth), cells = [];
     for (let i = 0; i < firstDow; i++) cells.push(`<span class="jdp-day empty"></span>`);
     for (let d = 1; d <= daysInMonth; d++) {
       const isToday = viewYear === todayJ[0] && viewMonth === todayJ[1] && d === todayJ[2];
       const isSelected = viewYear === selectedJ[0] && viewMonth === selectedJ[1] && d === selectedJ[2];
       cells.push(`<button type="button" class="jdp-day ${isToday?'today':''} ${isSelected?'selected':''}" data-day="${d}">${toFaDigits(d)}</button>`);
     }
-
-    popup.innerHTML = `
-      <div class="jdp-head">
-        <button type="button" class="jdp-nav" data-prev title="ماه قبل">›</button>
-        <select data-month aria-label="ماه">
-          ${FA_MONTHS.map((m, idx) => `<option value="${idx+1}" ${viewMonth===idx+1?'selected':''}>${m}</option>`).join('')}
-        </select>
-        <select data-year aria-label="سال">
-          ${years.map(y => `<option value="${y}" ${viewYear===y?'selected':''}>${toFaDigits(y)}</option>`).join('')}
-        </select>
-        <button type="button" class="jdp-nav" data-next title="ماه بعد">‹</button>
-      </div>
-      <div class="jdp-weekdays">${FA_WEEKDAYS_SHORT.map(w => `<span>${w}</span>`).join('')}</div>
-      <div class="jdp-grid">${cells.join('')}</div>
-      <div class="jdp-foot">
-        <button type="button" class="btn btn-ghost btn-sm" data-today>امروز (${toFaDigits(todayJ.join('/'))})</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-close>بستن</button>
-      </div>`;
-
+    popup.innerHTML = `<div class="jdp-head"><button type="button" class="jdp-nav" data-prev>›</button><select data-month>${FA_MONTHS.map((m,idx)=>`<option value="${idx+1}" ${viewMonth===idx+1?'selected':''}>${m}</option>`).join('')}</select><select data-year>${years.map(y=>`<option value="${y}" ${viewYear===y?'selected':''}>${toFaDigits(y)}</option>`).join('')}</select><button type="button" class="jdp-nav" data-next>‹</button></div><div class="jdp-weekdays">${FA_WEEKDAYS_SHORT.map(w=>`<span>${w}</span>`).join('')}</div><div class="jdp-grid">${cells.join('')}</div><div class="jdp-foot"><button type="button" class="btn btn-ghost btn-sm" data-today>امروز</button><button type="button" class="btn btn-ghost btn-sm" data-close>بستن</button></div>`;
     popup.querySelector('[data-prev]').onclick = () => { if (viewMonth === 1) { viewMonth = 12; viewYear--; } else viewMonth--; paint(); };
     popup.querySelector('[data-next]').onclick = () => { if (viewMonth === 12) { viewMonth = 1; viewYear++; } else viewMonth++; paint(); };
     popup.querySelector('[data-month]').onchange = e => { viewMonth = Number(e.target.value); paint(); };
     popup.querySelector('[data-year]').onchange = e => { viewYear = Number(e.target.value); paint(); };
-    popup.querySelectorAll('.jdp-day[data-day]').forEach(btn => {
-      btn.onclick = () => {
-        const d = Number(btn.dataset.day);
-        const formatted = `${viewYear}/${String(viewMonth).padStart(2,'0')}/${String(d).padStart(2,'0')}`;
-        hidden.value = formatted;
-        const lbl = document.getElementById(inputId + '_label');
-        if (lbl) lbl.textContent = toFaDigits(formatted);
-        hidden.dispatchEvent(new Event('change', { bubbles: true }));
-        backdrop.remove();
-      };
-    });
-    popup.querySelector('[data-today]').onclick = () => {
-      const formatted = `${todayJ[0]}/${String(todayJ[1]).padStart(2,'0')}/${String(todayJ[2]).padStart(2,'0')}`;
-      hidden.value = formatted;
-      const lbl = document.getElementById(inputId + '_label');
-      if (lbl) lbl.textContent = toFaDigits(formatted);
-      hidden.dispatchEvent(new Event('change', { bubbles: true }));
-      backdrop.remove();
-    };
+    const pick = arr => { const f = arr.join('/'); hidden.value = f; const l = document.getElementById(inputId+'_label'); if (l) l.textContent = toFaDigits(f); backdrop.remove(); };
+    popup.querySelectorAll('.jdp-day[data-day]').forEach(btn => { btn.onclick = () => pick([viewYear, String(viewMonth).padStart(2,'0'), String(btn.dataset.day).padStart(2,'0')]); });
+    popup.querySelector('[data-today]').onclick = () => pick([todayJ[0], String(todayJ[1]).padStart(2,'0'), String(todayJ[2]).padStart(2,'0')]);
     popup.querySelector('[data-close]').onclick = () => backdrop.remove();
   }
+  paint(); document.body.appendChild(backdrop);
+}
+function persianMonthKey(isoDate) { const j = gregorianToJalali(isoDate); if (j) { const [y, m] = j.split('/'); return `${y}-${m}`; } return ''; }
+function persianMonthLabel(key) { if (!key) return ''; const [y, m] = key.split('-'); return (FA_MONTHS[parseInt(m, 10) - 1] || '') + ' ' + y; }
 
-  paint();
-  document.body.appendChild(backdrop);
-}
-function persianMonthKey(isoDate) {
-  const j = gregorianToJalali(isoDate);
-  if (j) { const [y, m] = j.split('/'); return `${y}-${m}`; }
-  return '';
-}
-function persianMonthLabel(key) {
-  if (!key) return '';
-  const [y, m] = key.split('-');
-  return (FA_MONTHS[parseInt(m, 10) - 1] || '') + ' ' + y;
-}
-
-// ============================================================
-// دیتابیس و ابزارها
-// ============================================================
 function normalizeDB(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) d = {};
   if (!Array.isArray(d.users)) d.users = [];
@@ -619,16 +513,13 @@ function normalizeDB(d) {
   if (!Array.isArray(d.insurance_requests)) d.insurance_requests = [];
   d.policy_title = typeof d.policy_title === 'string' && d.policy_title.trim() ? d.policy_title.trim() : DEFAULT_POLICY_TITLE;
   const policyClauses = Array.isArray(d.policy_clauses) ? d.policy_clauses : [];
-  d.policy_clauses = DEFAULT_POLICY_CLAUSES.map((clause, index) =>
-    typeof policyClauses[index] === 'string' && policyClauses[index].trim() ? policyClauses[index].trim() : clause
-  );
-  const policyVersion = Number(d.policy_version);
-  d.policy_version = Number.isInteger(policyVersion) && policyVersion > 0 ? policyVersion : 1;
+  d.policy_clauses = DEFAULT_POLICY_CLAUSES.map((c, i) => typeof policyClauses[i] === 'string' && policyClauses[i].trim() ? policyClauses[i].trim() : c);
+  const pv = Number(d.policy_version); d.policy_version = Number.isInteger(pv) && pv > 0 ? pv : 1;
   d.users = d.users.filter(u => u && typeof u === 'object' && Number.isFinite(Number(u.id)) && (u.role === 'coach' || u.role === 'student'));
   d.sessions = d.sessions.filter(s => s && typeof s === 'object' && Number.isFinite(Number(s.id)) && typeof s.date === 'string' && ['scheduled','held','cancelled'].includes(s.status));
   d.deductions = d.deductions.filter(v => v && typeof v === 'object' && Number.isFinite(Number(v.session_id)) && Number.isFinite(Number(v.student_id)) && Number.isFinite(Number(v.amount)) && Number(v.amount) >= 0);
   d.attendance = d.attendance.filter(v => v && typeof v === 'object' && Number.isFinite(Number(v.session_id)) && Number.isFinite(Number(v.student_id)) && typeof v.present === 'boolean');
-  d.records = d.records.filter(r => r && typeof r === 'object' && Number.isFinite(Number(r.student_id)) && Number.isFinite(Number(r.distance)) && Number(r.distance) > 0 && Number.isFinite(Number(r.time_seconds)) && Number(r.time_seconds) >= 0 && STROKES.some(stroke => stroke.key === r.stroke) && typeof r.date === 'string');
+  d.records = d.records.filter(r => r && typeof r === 'object' && Number.isFinite(Number(r.student_id)) && Number.isFinite(Number(r.distance)) && Number(r.distance) > 0 && Number.isFinite(Number(r.time_seconds)) && Number(r.time_seconds) >= 0 && STROKES.some(s => s.key === r.stroke) && typeof r.date === 'string');
   d.pool_debts = d.pool_debts.filter(v => v && typeof v === 'object' && Number.isFinite(Number(v.id)) && Number.isFinite(Number(v.amount)) && Number(v.amount) >= 0);
   d.pool_payments = d.pool_payments.filter(v => v && typeof v === 'object' && Number.isFinite(Number(v.id)) && Number.isFinite(Number(v.amount)) && Number(v.amount) > 0);
   d.renewal_requests = d.renewal_requests.filter(r => r && typeof r === 'object' && Number.isFinite(Number(r.id)) && Number.isFinite(Number(r.student_id)) && ['pending','approved','rejected'].includes(r.status));
@@ -639,20 +530,17 @@ function normalizeDB(d) {
     u.credit = Number.isFinite(Number(u.credit)) ? Number(u.credit) : 0;
     u.policy_accepted = u.policy_accepted === true;
     u.policy_accepted_at = typeof u.policy_accepted_at === 'string' ? u.policy_accepted_at : null;
-    const acceptedVersion = Number(u.policy_accepted_version);
-    u.policy_accepted_version = Number.isInteger(acceptedVersion) && acceptedVersion >= 0 ? acceptedVersion : 0;
+    const av = Number(u.policy_accepted_version); u.policy_accepted_version = Number.isInteger(av) && av >= 0 ? av : 0;
     u.insurance_status = typeof u.insurance_status === 'string' ? u.insurance_status : 'unknown';
     u.insurance_doc = typeof u.insurance_doc === 'string' ? u.insurance_doc : null;
     u.renewal_approved_banner = u.renewal_approved_banner === true;
   });
-  d.records.forEach(r => { r.id = Number(r.id) || 0; r.student_id = Number(r.student_id) || 0; r.distance = Number(r.distance) || 0; r.time_seconds = Number(r.time_seconds); });
+  d.records.forEach(r => { r.id = Number(r.id)||0; r.student_id = Number(r.student_id)||0; r.distance = Number(r.distance)||0; r.time_seconds = Number(r.time_seconds); });
   d.sessions.forEach(s => {
-    s.id = Number(s.id) || 0;
-    s.scope = s.scope === 'private' ? 'private' : 'group';
+    s.id = Number(s.id)||0; s.scope = s.scope === 'private' ? 'private' : 'group';
     s.student_id = s.scope === 'private' && Number.isFinite(Number(s.student_id)) ? Number(s.student_id) : null;
     if (!['sunday','wednesday','private'].includes(s.day_type)) s.day_type = s.scope === 'private' ? 'private' : 'sunday';
-    const cv = Number(s.credit_value);
-    s.credit_value = Number.isFinite(cv) && cv > 0 ? cv : (s.day_type === 'wednesday' ? 1.5 : 1);
+    const cv = Number(s.credit_value); s.credit_value = Number.isFinite(cv) && cv > 0 ? cv : (s.day_type === 'wednesday' ? 1.5 : 1);
   });
   d.nextId = Number.isFinite(Number(d.nextId)) && Number(d.nextId) >= 1 ? Number(d.nextId) : 1000;
   d.pool_rate = Number.isFinite(Number(d.pool_rate)) && Number(d.pool_rate) >= 0 ? Number(d.pool_rate) : DEFAULT_POOL_RATE;
@@ -661,22 +549,14 @@ function normalizeDB(d) {
 }
 function hasRealData(d) {
   if (!d || !Array.isArray(d.users)) return false;
-  return d.users.filter(u => u.role === 'student').length > 0 || (d.sessions || []).length > 0 || (d.records || []).length > 0 ||
-    (d.deductions || []).length > 0 || (d.attendance || []).length > 0 || (d.pool_debts || []).length > 0 ||
-    (d.pool_payments || []).length > 0 || (d.renewal_requests || []).length > 0 || (d.insurance_requests || []).length > 0;
+  return d.users.filter(u => u.role === 'student').length > 0 || (d.sessions||[]).length > 0 || (d.records||[]).length > 0 ||
+    (d.deductions||[]).length > 0 || (d.attendance||[]).length > 0 || (d.pool_debts||[]).length > 0 ||
+    (d.pool_payments||[]).length > 0 || (d.renewal_requests||[]).length > 0 || (d.insurance_requests||[]).length > 0;
 }
 function loadDB() {
-  try {
-    const raw = storage.getItem(DB_KEY);
-    if (raw) { const d = JSON.parse(raw); if (d && typeof d === 'object' && Array.isArray(d.users)) return normalizeDB(d); }
-  } catch(e) {}
+  try { const raw = storage.getItem(DB_KEY); if (raw) { const d = JSON.parse(raw); if (d && typeof d === 'object' && Array.isArray(d.users)) return normalizeDB(d); } } catch(e) {}
   for (const key of MIGRATION_KEYS) {
-    try {
-      const raw = storage.getItem(key);
-      if (!raw) continue;
-      const d = JSON.parse(raw);
-      if (hasRealData(d)) { const norm = normalizeDB(d); try { storage.setItem(DB_KEY, JSON.stringify(norm)); } catch(e) {} return norm; }
-    } catch(e) {}
+    try { const raw = storage.getItem(key); if (!raw) continue; const d = JSON.parse(raw); if (hasRealData(d)) { const norm = normalizeDB(d); try { storage.setItem(DB_KEY, JSON.stringify(norm)); } catch(e) {} return norm; } } catch(e) {}
   }
   const fresh = {
     users: [{id:1, username:'coach', password:'coach123', name:'مربی', role:'coach', phone:'', active:true}],
@@ -696,7 +576,7 @@ function saveDB() {
 }
 
 let currentUser = null;
-try { const s = storage.getItem('swim_user_v4') || storage.getItem('swim_user_v3') || storage.getItem('swim_user'); if (s) currentUser = JSON.parse(s); } catch (e) {}
+try { const s = storage.getItem('swim_user_v4') || storage.getItem('swim_user_v3') || storage.getItem('swim_user'); if (s) currentUser = JSON.parse(s); } catch(e) {}
 
 let coachTab = 'students', studentTab = 'home', studentSearch = '', sessionFilter = 'all', sessionScopeFilter = 'all', sessionStudentFilter = '';
 let coachRecordsView = 'list', coachChartMonth = '', coachChartStudent = '';
@@ -705,99 +585,57 @@ let poolView = 'debts', poolMonthFilter = '', poolShowSettled = false;
 function login(user) { currentUser = user; try { storage.setItem('swim_user_v4', JSON.stringify(user)); } catch(e) {} coachTab = 'students'; studentTab = 'home'; render(); }
 function logout() { currentUser = null; try { storage.removeItem('swim_user_v4'); storage.removeItem('swim_user_v3'); storage.removeItem('swim_user'); } catch(e) {} render(); }
 
-const fmtNum = n => (Number(n) || 0).toLocaleString('fa-IR');
-const fmtMoney = n => fmtNum(Math.round(Number(n) || 0)) + ' تومان';
-const fmtCredit = n => fmtNum(Math.round((Number(n) || 0) * 10) / 10);
+const fmtNum = n => (Number(n)||0).toLocaleString('fa-IR');
+const fmtMoney = n => fmtNum(Math.round(Number(n)||0)) + ' تومان';
+const fmtCredit = n => fmtNum(Math.round((Number(n)||0)*10)/10);
 const toFaDigits = str => String(str).replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const localDateISO = (date = new Date()) => {
-  const d = date instanceof Date ? date : new Date(date);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-const toFaDate = iso => (!iso ? '—' : (gregorianToJalali(iso.slice(0, 10)) ? toFaDigits(gregorianToJalali(iso.slice(0, 10))) : iso));
-const dayTypeOf = iso => { const wd = new Date(iso + 'T12:00:00').getDay(); return wd === 0 ? 'sunday' : wd === 3 ? 'wednesday' : null; };
-const dayTypeLabel = (t, scope) => scope === 'private' || t === 'private' ? 'اختصاصی' : t === 'sunday' ? 'یکشنبه' : t === 'wednesday' ? 'چهارشنبه' : '—';
-const creditValue = t => t === 'wednesday' ? 1.5 : 1;
-const initials = name => (!name ? '؟' : name.trim().split(/\s+/).map(w => w[0]).slice(0,2).join('').toUpperCase());
+const localDateISO = (date = new Date()) => { const d = date instanceof Date ? date : new Date(date); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const toFaDate = iso => (!iso ? '—' : (gregorianToJalali(iso.slice(0,10)) ? toFaDigits(gregorianToJalali(iso.slice(0,10))) : iso));
+const dayTypeOf = iso => { const wd = new Date(iso+'T12:00:00').getDay(); return wd===0?'sunday':wd===3?'wednesday':null; };
+const dayTypeLabel = (t, scope) => scope==='private'||t==='private'?'اختصاصی':t==='sunday'?'یکشنبه':t==='wednesday'?'چهارشنبه':'—';
+const creditValue = t => t==='wednesday'?1.5:1;
+const initials = name => (!name?'؟':name.trim().split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase());
 const shortDay = iso => {
   const j = gregorianToJalali(iso);
-  if (j) { const [, m, day] = j.split('/'); return { day: toFaDigits(String(Number(day))), month: FA_MONTHS[parseInt(m, 10) - 1] || '' }; }
-  const d = new Date(iso + 'T12:00:00');
+  if (j) { const [,m,day] = j.split('/'); return { day: toFaDigits(String(Number(day))), month: FA_MONTHS[parseInt(m,10)-1]||'' }; }
+  const d = new Date(iso+'T12:00:00');
   return { day: new Intl.DateTimeFormat('fa-IR',{day:'numeric'}).format(d), month: new Intl.DateTimeFormat('fa-IR',{month:'short'}).format(d) };
 };
 function parseTime(str) {
-  str = toEnDigits(str).trim();
-  if (!str) return null;
-  if (str.includes(':')) { const p = str.split(':'); if (p.length !== 2) return null; const m = Number(p[0]), s = Number(p[1]); return (!Number.isFinite(m)||!Number.isFinite(s)||m<0||s<0||s>=60)?null:m*60+s; }
-  const n = Number(str); return (Number.isFinite(n) && n >= 0) ? n : null;
+  str = toEnDigits(str).trim(); if (!str) return null;
+  if (str.includes(':')) { const p = str.split(':'); if (p.length!==2) return null; const m = Number(p[0]), s = Number(p[1]); return (!Number.isFinite(m)||!Number.isFinite(s)||m<0||s<0||s>=60)?null:m*60+s; }
+  const n = Number(str); return (Number.isFinite(n)&&n>=0)?n:null;
 }
-function formatTime(sec) { if (sec == null || isNaN(sec)) return '—'; if (sec < 60) return sec.toFixed(2) + ' ث'; const m = Math.floor(sec / 60); return `${m}:${(sec - m * 60).toFixed(2).padStart(5, '0')}`; }
-function formatStopwatch(ms) { const totalSec = ms / 1000, m = Math.floor(totalSec / 60); return `${String(m).padStart(2,'0')}:${(totalSec - m * 60).toFixed(2).padStart(5,'0')}`; }
+function formatTime(sec) { if (sec==null||isNaN(sec)) return '—'; if (sec<60) return sec.toFixed(2)+' ث'; const m = Math.floor(sec/60); return `${m}:${(sec-m*60).toFixed(2).padStart(5,'0')}`; }
+function formatStopwatch(ms) { const t = ms/1000, m = Math.floor(t/60); return `${String(m).padStart(2,'0')}:${(t-m*60).toFixed(2).padStart(5,'0')}`; }
 
-// ============================================================
-// خروجی گرفتن از گزارش‌ها (CSV سازگار با اکسل فارسی)
-// ============================================================
 function downloadCSV(filename, headers, rows) {
-  const escapeCell = v => {
-    const s = String(v ?? '').replace(/"/g, '""');
-    return `"${s}"`;
-  };
-  const lines = [headers.map(escapeCell).join(','), ...rows.map(r => r.map(escapeCell).join(','))];
-  const csv = '\uFEFF' + lines.join('\r\n');
+  const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  const a = document.createElement('a'); a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   toast('گزارش CSV دانلود شد', 'success');
 }
 function exportStudentsCSV() {
   const students = db.users.filter(u => u.role === 'student').sort((a,b) => a.name.localeCompare(b.name, 'fa'));
-  downloadCSV(
-    `students-${localDateISO()}.csv`,
-    ['نام', 'نام کاربری', 'تلفن', 'وضعیت', 'اعتبار (جلسه)', 'شروع ترم', 'تاریخ واریز', 'مبلغ شهریه', 'بیمه'],
-    students.map(s => [s.name, s.username, s.phone || '', s.active ? 'فعال' : 'غیرفعال', s.credit, toFaDate(s.term_start_date), toFaDate(s.payment_date), s.payment_amount || 0, s.insurance_status || 'unknown'])
-  );
+  downloadCSV(`students-${localDateISO()}.csv`, ['نام','نام کاربری','تلفن','وضعیت','اعتبار','شروع ترم','واریز شهریه','مبلغ','بیمه'], students.map(s => [s.name,s.username,s.phone||'',s.active?'فعال':'غیرفعال',s.credit,toFaDate(s.term_start_date),toFaDate(s.payment_date),s.payment_amount||0,s.insurance_status||'unknown']));
 }
 function exportSessionsCSV() {
-  const sessions = [...db.sessions].sort((a,b) => b.date.localeCompare(a.date));
-  downloadCSV(
-    `sessions-${localDateISO()}.csv`,
-    ['تاریخ شمسی', 'نوع جلسه', 'شنا‌آموز اختصاصی', 'ارزش اعتبار', 'وضعیت', 'تعداد حاضرین'],
-    sessions.map(s => {
-      const stu = s.scope === 'private' ? db.users.find(u => u.id === s.student_id) : null;
-      const presentCount = db.attendance.filter(a => a.session_id === s.id && a.present).length;
-      return [toFaDate(s.date), s.scope === 'private' ? 'اختصاصی' : 'عمومی', stu ? stu.name : '—', s.credit_value, s.status, presentCount];
-    })
-  );
+  const sessions = [...db.sessions].sort((a,b) => a.date.localeCompare(b.date));
+  downloadCSV(`sessions-${localDateISO()}.csv`, ['تاریخ','نوع','شنا‌آموز اختصاصی','اعتبار','وضعیت','حاضرین'], sessions.map(s => { const stu = s.scope==='private'?db.users.find(u=>u.id===s.student_id):null; const pc = db.attendance.filter(a=>a.session_id===s.id&&a.present).length; return [toFaDate(s.date),s.scope==='private'?'اختصاصی':'عمومی',stu?stu.name:'—',s.credit_value,s.status,pc]; }));
 }
 function exportRecordsCSV() {
-  const recs = [...db.records].sort((a,b) => b.date.localeCompare(a.date));
-  downloadCSV(
-    `records-${localDateISO()}.csv`,
-    ['شنا‌آموز', 'نوع شنا', 'مسافت (متر)', 'زمان (ثانیه)', 'تاریخ شمسی', 'یادداشت'],
-    recs.map(r => {
-      const stu = db.users.find(u => u.id === r.student_id);
-      const st = STROKE_MAP[r.stroke];
-      return [stu ? stu.name : '—', st ? st.name : r.stroke, r.distance, r.time_seconds, toFaDate(r.date), r.notes || ''];
-    })
-  );
+  const recs = [...db.records].sort((a,b) => a.date.localeCompare(b.date));
+  downloadCSV(`records-${localDateISO()}.csv`, ['شنا‌آموز','نوع شنا','مسافت','زمان','تاریخ'], recs.map(r => { const stu = db.users.find(u=>u.id===r.student_id); const st = STROKE_MAP[r.stroke]; return [stu?stu.name:'—',st?st.name:r.stroke,r.distance,r.time_seconds,toFaDate(r.date)]; }));
 }
 function exportPoolCSV() {
   const { alloc } = computeDebtAllocation();
-  const debts = [...(db.pool_debts || [])].sort((a,b) => (b.date||'').localeCompare(a.date||''));
-  downloadCSV(
-    `pool-debts-${localDateISO()}.csv`,
-    ['تاریخ شمسی', 'شنا‌آموز', 'مبلغ شارژ', 'پرداخت‌شده', 'باقیمانده', 'وضعیت'],
-    debts.map(d => {
-      const a = alloc[d.id] || { paid: 0, remaining: d.amount };
-      return [toFaDate(d.date), d.student_name || '—', d.amount, a.paid, a.remaining, a.remaining <= 0 ? 'تسویه' : 'باز'];
-    })
-  );
+  const debts = [...(db.pool_debts||[])].sort((a,b) => (b.date||'').localeCompare(a.date||''));
+  downloadCSV(`pool-debts-${localDateISO()}.csv`, ['تاریخ','شنا‌آموز','شارژ','پرداخت‌شده','باقیمانده','وضعیت'], debts.map(d => { const a = alloc[d.id]||{paid:0,remaining:d.amount}; return [toFaDate(d.date),d.student_name||'—',d.amount,a.paid,a.remaining,a.remaining<=0?'تسویه':'باز']; }));
 }
 
 const I = {
@@ -824,10 +662,10 @@ const I = {
 function toast(msg, type='') {
   const box = document.getElementById('toastContainer'); if (!box) return;
   const el = document.createElement('div'); el.className = 'toast ' + type;
-  const ico = {success:'✓', error:'✕', warning:'⚠', '':'ℹ'}[type] || 'ℹ';
+  const ico = {success:'✓',error:'✕',warning:'⚠','':'ℹ'}[type]||'ℹ';
   el.innerHTML = `<b>${ico}</b><span></span>`; el.querySelector('span').textContent = String(msg);
   box.appendChild(el);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 300); }, 3200);
+  setTimeout(() => { el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(),300); }, 3200);
 }
 function openModal(html, onMount) {
   const wrap = document.createElement('div'); wrap.className = 'modal-overlay'; wrap.innerHTML = `<div class="modal">${html}</div>`;
@@ -860,17 +698,17 @@ function compressImage(file, maxWidth = 500, quality = 0.55) {
   });
 }
 
-function getPoolDebt() { return (db.pool_debts || []).reduce((s, d) => s + (Number(d.amount) || 0), 0); }
-function getPoolPaid() { return (db.pool_payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0); }
+function getPoolDebt() { return (db.pool_debts||[]).reduce((s,d)=>s+(Number(d.amount)||0),0); }
+function getPoolPaid() { return (db.pool_payments||[]).reduce((s,p)=>s+(Number(p.amount)||0),0); }
 function getPoolBalance() { return getPoolDebt() - getPoolPaid(); }
 function computeDebtAllocation() {
-  const debts = [...(db.pool_debts || [])].sort((a, b) => (a.date || '').localeCompare(b.date || '') || ((a.id || 0) - (b.id || 0)));
-  let remainingPayment = getPoolPaid(); const alloc = {};
+  const debts = [...(db.pool_debts||[])].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||((a.id||0)-(b.id||0)));
+  let rem = getPoolPaid(); const alloc = {};
   for (const d of debts) {
-    if (remainingPayment <= 0) alloc[d.id] = { paid: 0, remaining: d.amount };
-    else { const paid = Math.min(remainingPayment, d.amount); remainingPayment -= paid; alloc[d.id] = { paid, remaining: d.amount - paid }; }
+    if (rem <= 0) alloc[d.id] = { paid: 0, remaining: d.amount };
+    else { const paid = Math.min(rem, d.amount); rem -= paid; alloc[d.id] = { paid, remaining: d.amount - paid }; }
   }
-  return { alloc, credit: remainingPayment };
+  return { alloc, credit: rem };
 }
 
 function getSessionStudents(ses) {
@@ -881,123 +719,121 @@ function getSessionStudents(ses) {
   return db.users.filter(u => u.role === 'student' && u.active);
 }
 function refundSession(sid) {
-  db.deductions.filter(d => d.session_id === sid).forEach(d => { const s = db.users.find(u => u.id === d.student_id); if (s) s.credit = Math.round((s.credit + d.amount) * 10) / 10; });
-  db.deductions = db.deductions.filter(d => d.session_id !== sid);
-  db.pool_debts = (db.pool_debts || []).filter(pb => pb.session_id !== sid);
+  db.deductions.filter(d=>d.session_id===sid).forEach(d=>{const s=db.users.find(u=>u.id===d.student_id);if(s)s.credit=Math.round((s.credit+d.amount)*10)/10;});
+  db.deductions = db.deductions.filter(d=>d.session_id!==sid);
+  db.pool_debts = (db.pool_debts||[]).filter(pb=>pb.session_id!==sid);
 }
 function applyAttendanceToSession(sid) {
   refundSession(sid);
-  const ses = db.sessions.find(s => s.id === sid); if (!ses || ses.status !== 'held') return 0;
-  const attMap = new Map(); db.attendance.filter(a => a.session_id === sid).forEach(a => attMap.set(Number(a.student_id), a.present === true));
-  const rate = Number(db.pool_rate) >= 0 ? Number(db.pool_rate) : DEFAULT_POOL_RATE;
-  const targets = getSessionStudents(ses);
+  const ses = db.sessions.find(s=>s.id===sid); if(!ses||ses.status!=='held') return 0;
+  const attMap = new Map(); db.attendance.filter(a=>a.session_id===sid).forEach(a=>attMap.set(Number(a.student_id),a.present===true));
+  const rate = Number(db.pool_rate)>=0?Number(db.pool_rate):DEFAULT_POOL_RATE;
   let presentCount = 0;
-  targets.forEach(s => {
+  getSessionStudents(ses).forEach(s => {
     if (!attMap.has(s.id)) return;
     const isPresent = attMap.get(s.id) === true;
-    s.credit = Math.round((s.credit - ses.credit_value) * 10) / 10;
-    db.deductions.push({session_id: sid, student_id: s.id, amount: ses.credit_value, present: isPresent});
-    if (isPresent) { db.pool_debts.push({ id: db.nextId++, session_id: sid, student_id: s.id, student_name: s.name, date: ses.date, amount: rate }); presentCount++; }
+    s.credit = Math.round((s.credit - ses.credit_value)*10)/10;
+    db.deductions.push({session_id:sid,student_id:s.id,amount:ses.credit_value,present:isPresent});
+    if (isPresent) { db.pool_debts.push({id:db.nextId++,session_id:sid,student_id:s.id,student_name:s.name,date:ses.date,amount:rate}); presentCount++; }
   });
   return presentCount;
 }
-function markSessionHeld(sid) { const ses = db.sessions.find(s => s.id === sid); if (!ses || ses.status === 'held') return; refundSession(sid); ses.status = 'held'; ses.cancel_reason = ''; saveDB(); openAttendanceModal(sid); toast('جلسه برگزار شد — اکنون حضور را ثبت کنید', 'success'); }
-function markSessionCancelled(sid, reason='') { const ses = db.sessions.find(s => s.id === sid); if (!ses) return; refundSession(sid); ses.status = 'cancelled'; ses.cancel_reason = reason; saveDB(); toast('کنسل شد — اعتبار و بدهی استخر برگشت', 'warning'); }
-function deleteSession(sid) { const ses = db.sessions.find(s => s.id === sid); if (!ses) return; if (ses.status === 'held') refundSession(sid); db.sessions = db.sessions.filter(s => s.id !== sid); db.attendance = db.attendance.filter(a => a.session_id !== sid); saveDB(); toast('جلسه حذف شد', 'success'); }
-function addSession(dateStr, scope = 'group', studentId = null, customCredit = null) {
-  if (!dateStr) return toast('تاریخ را انتخاب کنید', 'error');
+function markSessionHeld(sid) { const ses=db.sessions.find(s=>s.id===sid); if(!ses||ses.status==='held')return; refundSession(sid); ses.status='held'; ses.cancel_reason=''; saveDB(); openAttendanceModal(sid); toast('جلسه برگزار شد','success'); }
+function markSessionCancelled(sid, reason='') { const ses=db.sessions.find(s=>s.id===sid); if(!ses)return; refundSession(sid); ses.status='cancelled'; ses.cancel_reason=reason; saveDB(); toast('کنسل شد','warning'); }
+function deleteSession(sid) { const ses=db.sessions.find(s=>s.id===sid); if(!ses)return; if(ses.status==='held')refundSession(sid); db.sessions=db.sessions.filter(s=>s.id!==sid); db.attendance=db.attendance.filter(a=>a.session_id!==sid); saveDB(); toast('جلسه حذف شد','success'); }
+function addSession(dateStr, scope='group', studentId=null, customCredit=null) {
+  if (!dateStr) return toast('تاریخ را انتخاب کنید','error');
   if (scope === 'group') {
-    if (db.sessions.find(s => s.date === dateStr && s.scope !== 'private')) return toast('این تاریخ عمومی قبلاً ثبت شده', 'error');
-    const dt = dayTypeOf(dateStr); if (!dt) return toast('برای جلسه عمومی فقط یکشنبه یا چهارشنبه مجاز است', 'error');
-    db.sessions.push({ id: db.nextId++, date: dateStr, scope: 'group', student_id: null, day_type: dt, credit_value: creditValue(dt), status: 'scheduled', cancel_reason: '' });
+    if (db.sessions.find(s=>s.date===dateStr&&s.scope!=='private')) return toast('این تاریخ عمومی قبلاً ثبت شده','error');
+    const dt = dayTypeOf(dateStr); if (!dt) return toast('برای جلسه عمومی فقط یکشنبه یا چهارشنبه مجاز است','error');
+    db.sessions.push({id:db.nextId++,date:dateStr,scope:'group',student_id:null,day_type:dt,credit_value:creditValue(dt),status:'scheduled',cancel_reason:''});
   } else {
-    const sid = Number(studentId);
-    const stu = db.users.find(u => u.id === sid && u.role === 'student');
-    if (!stu) return toast('شنا‌آموز اختصاصی را انتخاب کنید', 'error');
-    if (db.sessions.find(s => s.date === dateStr && s.scope === 'private' && Number(s.student_id) === sid)) return toast('برای این شنا‌آموز در این تاریخ جلسه ثبت شده', 'error');
-    const cv = Number(customCredit) > 0 ? Number(customCredit) : 1;
-    db.sessions.push({ id: db.nextId++, date: dateStr, scope: 'private', student_id: sid, day_type: 'private', credit_value: cv, status: 'scheduled', cancel_reason: '' });
+    const sid = Number(studentId), stu = db.users.find(u=>u.id===sid&&u.role==='student');
+    if (!stu) return toast('شنا‌آموز اختصاصی را انتخاب کنید','error');
+    if (db.sessions.find(s=>s.date===dateStr&&s.scope==='private'&&Number(s.student_id)===sid)) return toast('برای این شنا‌آموز در این تاریخ جلسه ثبت شده','error');
+    db.sessions.push({id:db.nextId++,date:dateStr,scope:'private',student_id:sid,day_type:'private',credit_value:Number(customCredit)>0?Number(customCredit):1,status:'scheduled',cancel_reason:''});
   }
-  saveDB(); toast('جلسه ایجاد شد', 'success');
+  saveDB(); toast('جلسه ایجاد شد','success');
 }
 function addStudent(data) {
-  const name = String(data.name || '').trim(), username = String(data.username || '').trim();
-  if (!name || !username || !data.password) return toast('اطلاعات ناقص', 'error');
-  if (db.users.find(u => u.username === username)) return toast('نام کاربری تکراری', 'error');
-  const paymentAmount = Number(data.payment_amount); if (!Number.isFinite(paymentAmount) || paymentAmount < 0) return toast('مبلغ شهریه نامعتبر است', 'error');
-  db.users.push({ id: db.nextId++, username, password: data.password, name, phone: data.phone || '', role: 'student', active: true, credit: 10, term_start_date: data.term_start_date, payment_date: data.payment_date, payment_amount: paymentAmount, policy_accepted: false, policy_accepted_at: null, policy_accepted_version: 0, insurance_status: ['unknown','valid','expired'].includes(data.insurance_status) ? data.insurance_status : 'unknown', insurance_doc: null, renewal_approved_banner: false });
-  saveDB(); toast('شنا‌آموز اضافه شد — ۱۰ جلسه اعتبار', 'success');
+  const name=String(data.name||'').trim(), username=String(data.username||'').trim();
+  if (!name||!username||!data.password) return toast('اطلاعات ناقص','error');
+  if (db.users.find(u=>u.username===username)) return toast('نام کاربری تکراری','error');
+  const paymentAmount=Number(data.payment_amount); if(!Number.isFinite(paymentAmount)||paymentAmount<0) return toast('مبلغ نامعتبر','error');
+  db.users.push({id:db.nextId++,username,password:data.password,name,phone:data.phone||'',role:'student',active:true,credit:10,term_start_date:data.term_start_date,payment_date:data.payment_date,payment_amount:paymentAmount,policy_accepted:false,policy_accepted_at:null,policy_accepted_version:0,insurance_status:['unknown','valid','expired'].includes(data.insurance_status)?data.insurance_status:'unknown',insurance_doc:null,renewal_approved_banner:false});
+  saveDB(); toast('شنا‌آموز اضافه شد','success');
 }
 function updateStudent(sid, data) {
-  const s = db.users.find(u => u.id === sid); if (!s) return;
-  const name = String(data.name || '').trim(), username = String(data.username || '').trim();
-  if (!name || !username) return toast('اطلاعات ناقص', 'error');
-  if (db.users.find(u => u.id !== sid && u.username === username)) return toast('نام کاربری تکراری', 'error');
-  const paymentAmount = Number(data.payment_amount); if (!Number.isFinite(paymentAmount) || paymentAmount < 0) return toast('مبلغ شهریه نامعتبر است', 'error');
-  s.name = name; s.username = username; if (data.password) s.password = data.password; s.phone = data.phone || '';
-  s.term_start_date = data.term_start_date; s.payment_date = data.payment_date; s.payment_amount = paymentAmount;
-  s.insurance_status = ['unknown','valid','expired'].includes(data.insurance_status) ? data.insurance_status : 'unknown';
-  saveDB(); toast('اطلاعات به‌روزرسانی شد', 'success');
+  const s=db.users.find(u=>u.id===sid); if(!s)return;
+  const name=String(data.name||'').trim(), username=String(data.username||'').trim();
+  if(!name||!username) return toast('اطلاعات ناقص','error');
+  if(db.users.find(u=>u.id!==sid&&u.username===username)) return toast('نام کاربری تکراری','error');
+  const paymentAmount=Number(data.payment_amount); if(!Number.isFinite(paymentAmount)||paymentAmount<0) return toast('مبلغ نامعتبر','error');
+  s.name=name; s.username=username; if(data.password)s.password=data.password; s.phone=data.phone||'';
+  s.term_start_date=data.term_start_date; s.payment_date=data.payment_date; s.payment_amount=paymentAmount;
+  s.insurance_status=['unknown','valid','expired'].includes(data.insurance_status)?data.insurance_status:'unknown';
+  saveDB(); toast('به‌روزرسانی شد','success');
 }
 function renewStudent(sid, payload) {
-  const s = db.users.find(u => u.id === sid); if (!s) return;
-  const sessionsAdded = Number(payload.sessions_added); if (!Number.isFinite(sessionsAdded) || sessionsAdded <= 0) return toast('تعداد جلسات نامعتبر است', 'error');
-  s.credit = Math.round(((Number(s.credit) || 0) + sessionsAdded) * 10) / 10;
-  s.payment_date = payload.payment_date;
-  const paymentAmount = Number(payload.payment_amount); s.payment_amount = Number.isFinite(paymentAmount) && paymentAmount >= 0 ? paymentAmount : DEFAULT_TUITION;
-  saveDB(); toast(`تمدید شد — اعتبار جدید: ${fmtCredit(s.credit)} جلسه`, 'success');
+  const s=db.users.find(u=>u.id===sid); if(!s)return;
+  const sessionsAdded=Number(payload.sessions_added); if(!Number.isFinite(sessionsAdded)||sessionsAdded<=0) return toast('تعداد جلسات نامعتبر','error');
+  s.credit=Math.round(((Number(s.credit)||0)+sessionsAdded)*10)/10; s.payment_date=payload.payment_date;
+  s.payment_amount=Number.isFinite(Number(payload.payment_amount))&&Number(payload.payment_amount)>=0?Number(payload.payment_amount):DEFAULT_TUITION;
+  saveDB(); toast(`تمدید شد — اعتبار جدید: ${fmtCredit(s.credit)} جلسه`,'success');
 }
-function submitRenewalRequest(sid, payload) {
-  const s = db.users.find(u => u.id === sid && u.role === 'student'); if (!s || !payload.receipt) return toast('لطفاً تصویر رسید واریزی را آپلود کنید', 'error');
-  db.renewal_requests = (db.renewal_requests || []).filter(r => !(r.student_id === sid && r.status === 'pending'));
-  db.renewal_requests.push({ id: db.nextId++, student_id: sid, student_name: s.name, payment_date: payload.payment_date || localDateISO(), payment_amount: Number(payload.payment_amount) || DEFAULT_TUITION, sessions_added: Number(payload.sessions_added) || 10, receipt: payload.receipt, note: String(payload.note || '').trim(), status: 'pending', created_at: new Date().toISOString() });
-  saveDB(); toast('رسید ارسال شد — در انتظار تأیید مربی', 'success');
+async function submitRenewalRequest(sid, payload) {
+  if (typeof window.pullCloudNow === 'function' && storage.getItem('swim_cloud_anon_key')) {
+    try { await window.pullCloudNow(true); } catch(e) {}
+  }
+  const s=db.users.find(u=>u.id===sid&&u.role==='student');
+  if(!s||!payload.receipt) return toast('لطفاً تصویر رسید را آپلود کنید','error');
+  db.renewal_requests=(db.renewal_requests||[]).filter(r=>!(r.student_id===sid&&r.status==='pending'));
+  db.renewal_requests.push({id:db.nextId++,student_id:sid,student_name:s.name,payment_date:payload.payment_date||localDateISO(),payment_amount:Number(payload.payment_amount)||DEFAULT_TUITION,sessions_added:Number(payload.sessions_added)||10,receipt:payload.receipt,note:String(payload.note||'').trim(),status:'pending',created_at:new Date().toISOString()});
+  saveDB();
+  if (typeof window.forcePushCloud === 'function' && storage.getItem('swim_cloud_anon_key')) {
+    const ok = await window.forcePushCloud();
+    toast(ok ? 'رسید ارسال و همگام‌سازی شد' : 'رسید محلی ذخیره شد (خطا در ارسال ابری)', ok ? 'success' : 'warning');
+  } else {
+    toast('رسید ارسال شد — در انتظار تأیید مربی','success');
+  }
 }
 function approveRenewalRequest(reqId) {
-  const req = (db.renewal_requests || []).find(r => r.id === reqId && r.status === 'pending'); if (!req) return;
-  const s = db.users.find(u => u.id === req.student_id && u.role === 'student'); if (!s) return;
-  s.credit = Math.round(((Number(s.credit) || 0) + Number(req.sessions_added || 10)) * 10) / 10;
-  s.payment_date = req.payment_date; s.payment_amount = Number(req.payment_amount) || DEFAULT_TUITION; s.renewal_approved_banner = true;
-  req.status = 'approved'; req.reviewed_at = new Date().toISOString(); saveDB(); toast(`تمدید ${s.name} تأیید شد`, 'success'); renderCoach();
+  const req=(db.renewal_requests||[]).find(r=>r.id===reqId&&r.status==='pending'); if(!req)return;
+  const s=db.users.find(u=>u.id===req.student_id&&u.role==='student'); if(!s)return;
+  s.credit=Math.round(((Number(s.credit)||0)+Number(req.sessions_added||10))*10)/10;
+  s.payment_date=req.payment_date; s.payment_amount=Number(req.payment_amount)||DEFAULT_TUITION; s.renewal_approved_banner=true;
+  req.status='approved'; req.reviewed_at=new Date().toISOString(); saveDB(); toast(`تمدید ${s.name} تأیید شد`,'success'); renderCoach();
 }
-function rejectRenewalRequest(reqId) { const req = (db.renewal_requests || []).find(r => r.id === reqId && r.status === 'pending'); if (!req) return; req.status = 'rejected'; req.reviewed_at = new Date().toISOString(); saveDB(); toast('درخواست تمدید رد شد', 'warning'); renderCoach(); }
+function rejectRenewalRequest(reqId) { const req=(db.renewal_requests||[]).find(r=>r.id===reqId&&r.status==='pending'); if(!req)return; req.status='rejected'; req.reviewed_at=new Date().toISOString(); saveDB(); toast('درخواست رد شد','warning'); renderCoach(); }
+function openRenewalReceipt(reqId) {
+  const req=(db.renewal_requests||[]).find(r=>r.id===reqId); if(!req||!req.receipt)return;
+  openModal(`<h3>رسید تمدید — ${escapeHtml(req.student_name)}</h3><p class="desc">تاریخ: ${toFaDate(req.payment_date)} • مبلغ: ${fmtMoney(req.payment_amount)} • ${fmtNum(req.sessions_added||10)} جلسه</p><img src="${req.receipt}" style="max-width:100%;border-radius:12px;display:block;margin:0 auto">${req.note?`<p style="margin-top:10px;font-size:13px">${escapeHtml(req.note)}</p>`:''}<div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">بستن</button></div>`);
+}
 function approveInsuranceRequest(reqId) {
-  const req = (db.insurance_requests || []).find(r => r.id === reqId && r.status === 'pending'); if (!req) return;
-  const s = db.users.find(u => u.id === req.student_id && u.role === 'student'); if (!s) return;
-  s.insurance_status = 'valid'; s.insurance_doc = req.doc; req.status = 'approved'; req.reviewed_at = new Date().toISOString(); saveDB(); toast(`بیمه ورزشی ${s.name} تأیید شد`, 'success'); renderCoach();
+  const req=(db.insurance_requests||[]).find(r=>r.id===reqId&&r.status==='pending'); if(!req)return;
+  const s=db.users.find(u=>u.id===req.student_id&&u.role==='student'); if(!s)return;
+  s.insurance_status='valid'; s.insurance_doc=req.doc; req.status='approved'; req.reviewed_at=new Date().toISOString(); saveDB(); toast(`بیمه ${s.name} تأیید شد`,'success'); renderCoach();
 }
 function rejectInsuranceRequest(reqId) {
-  const req = (db.insurance_requests || []).find(r => r.id === reqId && r.status === 'pending'); if (!req) return;
-  const s = db.users.find(u => u.id === req.student_id && u.role === 'student'); if (s) s.insurance_status = 'expired';
-  req.status = 'rejected'; req.reviewed_at = new Date().toISOString(); saveDB(); toast('مدرک بیمه رد شد', 'warning'); renderCoach();
+  const req=(db.insurance_requests||[]).find(r=>r.id===reqId&&r.status==='pending'); if(!req)return;
+  const s=db.users.find(u=>u.id===req.student_id&&u.role==='student'); if(s)s.insurance_status='expired';
+  req.status='rejected'; req.reviewed_at=new Date().toISOString(); saveDB(); toast('مدرک رد شد','warning'); renderCoach();
 }
-const getPendingRenewal = sid => (db.renewal_requests || []).find(r => r.student_id === sid && r.status === 'pending') || null;
-const getPendingInsurance = sid => (db.insurance_requests || []).find(r => r.student_id === sid && r.status === 'pending') || null;
-function deleteStudent(sid) { db.users = db.users.filter(u => u.id !== sid); db.attendance = db.attendance.filter(a => a.student_id !== sid); db.deductions = db.deductions.filter(d => d.student_id !== sid); db.pool_debts = (db.pool_debts || []).filter(d => d.student_id !== sid); db.records = db.records.filter(r => r.student_id !== sid); saveDB(); toast('شنا‌آموز حذف شد', 'success'); }
-function toggleStudent(sid) { const s = db.users.find(u => u.id === sid); if (!s) return; s.active = !s.active; saveDB(); toast(s.active ? 'فعال شد' : 'غیرفعال شد', 'success'); }
-function resetStudentPolicy(sid) { const s = db.users.find(u => u.id === sid && u.role === 'student'); if (!s) return; s.policy_accepted = false; s.policy_accepted_at = null; s.policy_accepted_version = 0; saveDB(); toast('تعهدنامه ریست شد', 'success'); }
-function askResetStudentPolicy(sid) { const s = db.users.find(u => u.id === sid && u.role === 'student'); if (!s || !s.policy_accepted) return; confirmDialog('ریست تعهدنامه', 'دانش‌آموز در ورود بعدی باید دوباره تعهدنامه را تأیید کند.', () => { resetStudentPolicy(sid); renderCoach(); }, true); }
-function saveAttendance(sid, items) {
-  db.attendance = db.attendance.filter(a => a.session_id !== sid);
-  items.forEach(it => db.attendance.push({ session_id: sid, student_id: it.student_id, present: it.present }));
-  const count = applyAttendanceToSession(sid); saveDB();
-  toast(`حضور و غیاب ذخیره شد — ${fmtNum(count)} حاضر`, 'success'); return true;
-}
-function addRecord(data) {
-  db.records.push({ id: db.nextId++, student_id: Number(data.student_id), stroke: data.stroke, distance: Number(data.distance), time_seconds: Number(data.time_seconds), date: data.date, notes: data.notes || '' });
-  saveDB(); toast('رکورد ثبت شد', 'success');
-}
-function deleteRecord(id) { db.records = db.records.filter(r => r.id !== id); saveDB(); toast('رکورد حذف شد', 'success'); }
-function bestTime(studentId, stroke, distance) { const list = db.records.filter(r => r.student_id === studentId && r.stroke === stroke && r.distance === distance); return list.length ? Math.min(...list.map(r => r.time_seconds)) : null; }
-function addPoolPayment(data) {
-  const amount = Number(data.amount); if (!data.date || !Number.isFinite(amount) || amount <= 0) return toast('اطلاعات نامعتبر', 'error');
-  db.pool_payments.push({ id: db.nextId++, date: data.date, amount, note: data.note || '', receipt: data.receipt || null, created_at: new Date().toISOString() });
-  saveDB(); toast('پرداخت ثبت شد', 'success');
-}
-function deletePoolPayment(pid) { db.pool_payments = (db.pool_payments || []).filter(p => p.id !== pid); saveDB(); toast('پرداخت حذف شد', 'success'); }
-function confirmDeletePayment(pid) { confirmDialog('حذف پرداخت', 'آیا این پرداخت حذف شود؟', () => { deletePoolPayment(pid); renderCoachContent(); }, true); }
-function confirmDeleteReceipt(pid) { confirmDialog('حذف فیش', 'فیش این پرداخت حذف شود؟', () => { const p = (db.pool_payments || []).find(x => x.id === pid); if (p) { p.receipt = null; saveDB(); toast('فیش حذف شد', 'success'); closeModal(); renderCoachContent(); } }, true); }
-function toggleDebtDetail(sid) { const el = document.getElementById('debtDetail' + sid); if (el) el.classList.toggle('hidden'); }
+const getPendingRenewal = sid => (db.renewal_requests||[]).find(r=>r.student_id===sid&&r.status==='pending')||null;
+const getPendingInsurance = sid => (db.insurance_requests||[]).find(r=>r.student_id===sid&&r.status==='pending')||null;
+function deleteStudent(sid) { db.users=db.users.filter(u=>u.id!==sid); db.attendance=db.attendance.filter(a=>a.student_id!==sid); db.deductions=db.deductions.filter(d=>d.student_id!==sid); db.pool_debts=(db.pool_debts||[]).filter(d=>d.student_id!==sid); db.records=db.records.filter(r=>r.student_id!==sid); saveDB(); toast('حذف شد','success'); }
+function toggleStudent(sid) { const s=db.users.find(u=>u.id===sid); if(!s)return; s.active=!s.active; saveDB(); toast(s.active?'فعال شد':'غیرفعال شد','success'); }
+function resetStudentPolicy(sid) { const s=db.users.find(u=>u.id===sid&&u.role==='student'); if(!s)return; s.policy_accepted=false; s.policy_accepted_at=null; s.policy_accepted_version=0; saveDB(); toast('ریست شد','success'); }
+function askResetStudentPolicy(sid) { const s=db.users.find(u=>u.id===sid&&u.role==='student'); if(!s||!s.policy_accepted)return; confirmDialog('ریست تعهدنامه','دانش‌آموز باید دوباره تعهدنامه را تأیید کند.',()=>{resetStudentPolicy(sid);renderCoach();},true); }
+function saveAttendance(sid, items) { db.attendance=db.attendance.filter(a=>a.session_id!==sid); items.forEach(it=>db.attendance.push({session_id:sid,student_id:it.student_id,present:it.present})); const count=applyAttendanceToSession(sid); saveDB(); toast(`ذخیره شد — ${fmtNum(count)} حاضر`,'success'); return true; }
+function addRecord(data) { db.records.push({id:db.nextId++,student_id:Number(data.student_id),stroke:data.stroke,distance:Number(data.distance),time_seconds:Number(data.time_seconds),date:data.date,notes:data.notes||''}); saveDB(); toast('رکورد ثبت شد','success'); }
+function deleteRecord(id) { db.records=db.records.filter(r=>r.id!==id); saveDB(); toast('رکورد حذف شد','success'); }
+function bestTime(studentId, stroke, distance) { const list=db.records.filter(r=>r.student_id===studentId&&r.stroke===stroke&&r.distance===distance); return list.length?Math.min(...list.map(r=>r.time_seconds)):null; }
+function addPoolPayment(data) { const amount=Number(data.amount); if(!data.date||!Number.isFinite(amount)||amount<=0)return toast('نامعتبر','error'); db.pool_payments.push({id:db.nextId++,date:data.date,amount,note:data.note||'',receipt:data.receipt||null,created_at:new Date().toISOString()}); saveDB(); toast('پرداخت ثبت شد','success'); }
+function deletePoolPayment(pid) { db.pool_payments=(db.pool_payments||[]).filter(p=>p.id!==pid); saveDB(); toast('حذف شد','success'); }
+function confirmDeletePayment(pid) { confirmDialog('حذف پرداخت','حذف شود؟',()=>{deletePoolPayment(pid);renderCoachContent();},true); }
+function confirmDeleteReceipt(pid) { confirmDialog('حذف فیش','حذف شود؟',()=>{const p=(db.pool_payments||[]).find(x=>x.id===pid);if(p){p.receipt=null;saveDB();toast('حذف شد','success');closeModal();renderCoachContent();}},true); }
+function toggleDebtDetail(sid) { const el=document.getElementById('debtDetail'+sid); if(el)el.classList.toggle('hidden'); }
 
 function downloadBackup() {
   const data = JSON.stringify(db, null, 2);
@@ -1009,39 +845,36 @@ function openRestoreModal() {
       e.preventDefault(); const file = e.target.querySelector('input[type=file]').files[0]; if (!file) return;
       const reader = new FileReader();
       reader.onload = async ev => {
-        try {
-          const norm = normalizeDB(JSON.parse(ev.target.result));
-          db = norm; saveDB(); closeModal(); await window.forcePushCloud?.(); toast('بازیابی موفق', 'success'); render();
-        } catch(err) { toast('فایل نامعتبر', 'error'); }
+        try { db = normalizeDB(JSON.parse(ev.target.result)); saveDB(); closeModal(); await window.forcePushCloud?.(); toast('بازیابی موفق','success'); render(); }
+        catch(err) { toast('فایل نامعتبر','error'); }
       };
       reader.readAsText(file);
     };
   });
 }
 
-function formatChartTime(sec) { if (sec == null || isNaN(sec) || sec < 0) return '—'; return toFaDigits(sec < 60 ? sec.toFixed(1) : `${Math.floor(sec/60)}:${(sec%60).toFixed(1).padStart(4,'0')}`); }
-function computeNiceAxis(min, max, targetTicks = 5) {
+function formatChartTime(sec) { if (sec==null||isNaN(sec)||sec<0) return '—'; return toFaDigits(sec<60?sec.toFixed(1):`${Math.floor(sec/60)}:${(sec%60).toFixed(1).padStart(4,'0')}`); }
+function computeNiceAxis(min, max, targetTicks=5) {
   const range = max - min;
-  if (range <= 0.001) { const step = 0.5, lo = Math.max(0, min - 1); return { min: lo, max: min + 1, step, values: [lo, lo+step, lo+2*step, lo+3*step, lo+4*step] }; }
-  const roughStep = range / (targetTicks - 1), mag = Math.pow(10, Math.floor(Math.log10(roughStep))), norm = roughStep / mag;
-  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
-  const axisMin = Math.floor(min / step) * step, axisMax = Math.ceil(max / step) * step, values = [];
-  for (let v = axisMin; v <= axisMax + step * 0.001; v += step) values.push(Math.round(v * 1000) / 1000);
-  return { min: axisMin, max: axisMax, step, values };
+  if (range<=0.001) { const step=0.5, lo=Math.max(0,min-1); return {min:lo,max:min+1,step,values:[lo,lo+step,lo+2*step,lo+3*step,lo+4*step]}; }
+  const rough=range/(targetTicks-1), mag=Math.pow(10,Math.floor(Math.log10(rough))), norm=rough/mag;
+  const step=(norm<=1?1:norm<=2?2:norm<=2.5?2.5:norm<=5?5:10)*mag, axisMin=Math.floor(min/step)*step, axisMax=Math.ceil(max/step)*step, values=[];
+  for (let v=axisMin; v<=axisMax+step*0.001; v+=step) values.push(Math.round(v*1000)/1000);
+  return {min:axisMin,max:axisMax,step,values};
 }
-function renderLineChart(records, color = '#0ea5e9') {
-  if (!records || !records.length) return '';
-  const sorted = [...records].sort((a, b) => a.date.localeCompare(b.date) || (a.time_seconds - b.time_seconds));
-  const width = 420, height = 260, pad = { top: 46, right: 14, bottom: 48, left: 46 }, cW = width - pad.left - pad.right, cH = height - pad.top - pad.bottom;
-  const times = sorted.map(r => r.time_seconds), minT = Math.min(...times), maxT = Math.max(...times), range = maxT - minT;
-  const axis = computeNiceAxis(Math.max(0, minT - (range === 0 ? Math.max(1, minT * 0.1) : range * 0.18)), maxT + (range === 0 ? Math.max(1, minT * 0.1) : range * 0.18), 5);
-  const step = sorted.length > 1 ? cW / (sorted.length - 1) : 0;
-  const points = sorted.map((r, i) => ({ x: sorted.length === 1 ? pad.left + cW / 2 : pad.left + i * step, y: pad.top + cH * ((r.time_seconds - axis.min) / (axis.max - axis.min)), r, isBest: r.time_seconds === minT }));
-  const pathD = points.map((p, i) => (i === 0 ? 'M' : 'L') + p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
-  const gridLines = axis.values.map(v => { const y = pad.top + cH * ((v - axis.min) / (axis.max - axis.min)); return `<line x1="${pad.left}" y1="${y}" x2="${pad.left + cW}" y2="${y}" stroke="var(--chart-grid)" stroke-width="1"/><text x="${pad.left - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--chart-text)" font-weight="600">${formatChartTime(v)}</text>`; }).join('');
-  const xLabels = points.map((p, i) => { if (sorted.length > 7 && i % 2 !== 0 && i !== sorted.length - 1) return ''; const d = shortDay(p.r.date); return `<text x="${p.x}" y="${pad.top + cH + 18}" text-anchor="middle" font-size="11" fill="var(--chart-label)" font-weight="700">${d.day}</text><text x="${p.x}" y="${pad.top + cH + 32}" text-anchor="middle" font-size="9" fill="var(--chart-text)">${d.month}</text>`; }).join('');
-  const dots = points.map(p => `<circle cx="${p.x}" cy="${p.y}" r="${p.isBest?6.5:4.5}" fill="${p.isBest?color:'var(--surface)'}" stroke="${color}" stroke-width="2.2"/>`).join('');
-  return `<svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block" direction="ltr">${gridLines}<path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.5"/>${dots}<line x1="${pad.left}" y1="${pad.top + cH}" x2="${pad.left + cW}" y2="${pad.top + cH}" stroke="var(--chart-axis)" stroke-width="1.5"/><line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${pad.top + cH}" stroke="var(--chart-axis)" stroke-width="1.5"/>${xLabels}</svg>`;
+function renderLineChart(records, color='#0ea5e9') {
+  if (!records||!records.length) return '';
+  const sorted=[...records].sort((a,b)=>a.date.localeCompare(b.date)||(a.time_seconds-b.time_seconds));
+  const width=420,height=260,pad={top:46,right:14,bottom:48,left:46},cW=width-pad.left-pad.right,cH=height-pad.top-pad.bottom;
+  const times=sorted.map(r=>r.time_seconds),minT=Math.min(...times),maxT=Math.max(...times),range=maxT-minT;
+  const axis=computeNiceAxis(Math.max(0,minT-(range===0?Math.max(1,minT*0.1):range*0.18)),maxT+(range===0?Math.max(1,minT*0.1):range*0.18),5);
+  const step=sorted.length>1?cW/(sorted.length-1):0;
+  const points=sorted.map((r,i)=>({x:sorted.length===1?pad.left+cW/2:pad.left+i*step,y:pad.top+cH*((r.time_seconds-axis.min)/(axis.max-axis.min)),r,isBest:r.time_seconds===minT}));
+  const pathD=points.map((p,i)=>(i===0?'M':'L')+p.x.toFixed(1)+','+p.y.toFixed(1)).join(' ');
+  const gridLines=axis.values.map(v=>{const y=pad.top+cH*((v-axis.min)/(axis.max-axis.min));return `<line x1="${pad.left}" y1="${y}" x2="${pad.left+cW}" y2="${y}" stroke="var(--chart-grid)" stroke-width="1"/><text x="${pad.left-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--chart-text)" font-weight="600">${formatChartTime(v)}</text>`; }).join('');
+  const xLabels=points.map((p,i)=>{if(sorted.length>7&&i%2!==0&&i!==sorted.length-1)return '';const d=shortDay(p.r.date);return `<text x="${p.x}" y="${pad.top+cH+18}" text-anchor="middle" font-size="11" fill="var(--chart-label)" font-weight="700">${d.day}</text><text x="${p.x}" y="${pad.top+cH+32}" text-anchor="middle" font-size="9" fill="var(--chart-text)">${d.month}</text>`; }).join('');
+  const dots=points.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="${p.isBest?6.5:4.5}" fill="${p.isBest?color:'var(--surface)'}" stroke="${color}" stroke-width="2.2"/>`).join('');
+  return `<svg viewBox="0 0 ${width} ${height}" style="width:100%;height:auto;display:block" direction="ltr">${gridLines}<path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.5"/>${dots}<line x1="${pad.left}" y1="${pad.top+cH}" x2="${pad.left+cW}" y2="${pad.top+cH}" stroke="var(--chart-axis)" stroke-width="1.5"/><line x1="${pad.left}" y1="${pad.top}" x2="${pad.left}" y2="${pad.top+cH}" stroke="var(--chart-axis)" stroke-width="1.5"/>${xLabels}</svg>`;
 }
 
 const app = document.getElementById('app');
@@ -1057,7 +890,9 @@ function render() {
   if (Number(currentUser.credit) <= 0.5) return renderStudentExpiredLock();
   renderStudent();
 }
-function renderStudentPendingLock(req) { app.innerHTML = `<div class="login-wrap"><div class="login-card" style="text-align:center"><h1>در انتظار تأیید مربی</h1><p class="subtitle">رسید تمدید شما در انتظار تأیید است.</p><button class="btn btn-primary" onclick="location.reload()">بررسی مجدد</button> <button class="btn btn-ghost" onclick="logout()">خروج</button></div></div>`; }
+function renderStudentPendingLock(req) {
+  app.innerHTML = `<div class="login-wrap"><div class="login-card" style="text-align:center"><h1>در انتظار تأیید مربی</h1><p class="subtitle">رسید تمدید شما (${fmtMoney(req.payment_amount)}) در انتظار تأیید است.</p>${req.receipt?`<img src="${req.receipt}" style="max-width:100%;max-height:200px;border-radius:12px;margin:0 auto 14px;display:block">`:''}<button class="btn btn-primary" onclick="pullCloudNow().then(()=>render())">بررسی مجدد</button> <button class="btn btn-ghost" onclick="logout()">خروج</button></div></div>`;
+}
 function renderStudentExpiredLock() { app.innerHTML = `<div class="login-wrap"><div class="login-card" style="text-align:center"><h1>اشتراک به اتمام رسیده</h1><p class="subtitle">برای تمدید رسید واریزی را آپلود کنید.</p><button class="btn btn-primary" onclick="openRenewModal(${currentUser.id}, true)">آپلود رسید</button> <button class="btn btn-ghost" onclick="logout()">خروج</button></div></div>`; }
 function renderStudentRenewalPolicy(forRenewal = false) {
   const clauses = Array.isArray(db.policy_clauses) ? db.policy_clauses : DEFAULT_POLICY_CLAUSES;
@@ -1068,8 +903,11 @@ function renderStudentRenewalPolicy(forRenewal = false) {
 }
 function renderLogin() {
   app.innerHTML = `<div class="login-wrap"><div class="login-card"><div class="logo-badge">${I.wave}</div><h1>سیستم حضور و غیاب شنا</h1><p class="subtitle">مدیریت هوشمند استخر و شناآموزان</p><form id="loginForm"><div class="field"><span class="field-icon">${I.user}</span><input id="li-u" placeholder="نام کاربری" required></div><div class="field"><span class="field-icon">${I.lock}</span><input id="li-p" type="password" placeholder="رمز عبور" required></div><button type="submit" class="btn btn-primary btn-block">ورود</button><div class="login-error" id="loginError"></div></form></div></div>`;
-  document.getElementById('loginForm').onsubmit = e => {
+  document.getElementById('loginForm').onsubmit = async e => {
     e.preventDefault();
+    if (typeof window.pullCloudNow === 'function' && storage.getItem('swim_cloud_anon_key')) {
+      try { await window.pullCloudNow(true); } catch(err) {}
+    }
     const user = db.users.find(x => x.username === document.getElementById('li-u').value.trim() && x.password === document.getElementById('li-p').value);
     if (!user) { document.getElementById('loginError').textContent = 'نام کاربری یا رمز اشتباه است'; return; }
     if (!user.active) { document.getElementById('loginError').textContent = 'حساب غیرفعال است'; return; }
@@ -1083,9 +921,9 @@ function renderCoach() {
   const held = db.sessions.filter(s => s.status === 'held').length;
   const totalCredit = active.reduce((sum, s) => sum + (Number(s.credit) || 0), 0);
   const totalRevenue = students.reduce((sum, s) => sum + (Number(s.payment_amount) || 0), 0);
-  const pendingTotal = (db.renewal_requests || []).filter(r => r.status === 'pending').length + (db.insurance_requests || []).filter(r => r.status === 'pending').length;
+  const pendingTotal = (db.renewal_requests||[]).filter(r=>r.status==='pending').length + (db.insurance_requests||[]).filter(r=>r.status==='pending').length;
   const balance = getPoolBalance();
-  const [poolLbl, poolVal, poolCol, poolIco] = balance > 0 ? ['بدهی به استخر', fmtMoney(balance), '#dc2626', 'red'] : balance < 0 ? ['طلب از استخر', fmtMoney(-balance), '#059669', 'green'] : ['وضعیت استخر', '✅ تسویه', '#059669', 'green'];
+  const [poolLbl, poolVal, poolCol, poolIco] = balance>0?['بدهی به استخر',fmtMoney(balance),'#dc2626','red']:balance<0?['طلب از استخر',fmtMoney(-balance),'#059669','green']:['وضعیت استخر','✅ تسویه','#059669','green'];
   app.innerHTML = `<div class="app"><header class="app-header"><div class="brand"><div class="brand-logo">${I.wave}</div><div class="brand-text"><h2>پنل مربی</h2><p>مدیریت کلاس‌های شنا</p></div></div><div style="display:flex;gap:8px;align-items:center">${themeIconBtn()}<div class="user-chip"><div class="user-avatar">${initials(currentUser.name)}</div><div><div class="name">${escapeHtml(currentUser.name)}</div><div class="role">مربی</div></div></div><button class="btn btn-ghost btn-icon" onclick="logout()">${I.logout}</button></div></header><div class="app-body"><div class="stats-grid"><div class="stat-card"><div class="icon blue">${I.users}</div><div class="label">شنا‌آموزان فعال</div><div class="value">${fmtNum(active.length)} / ${fmtNum(students.length)}</div></div><div class="stat-card"><div class="icon green">${I.check}</div><div class="label">برگزارشده</div><div class="value">${fmtNum(held)}</div></div><div class="stat-card"><div class="icon amber">${I.trend}</div><div class="label">مجموع اعتبار</div><div class="value">${fmtCredit(totalCredit)}</div></div><div class="stat-card"><div class="icon purple">${I.wallet}</div><div class="label">شهریه</div><div class="value" style="font-size:15px">${fmtMoney(totalRevenue)}</div></div><div class="stat-card"><div class="icon ${poolIco}">${I.bank}</div><div class="label">${poolLbl}</div><div class="value" style="font-size:15px;color:${poolCol}">${poolVal}</div></div></div><div class="tabs"><button class="tab ${coachTab==='students'?'active':''}" onclick="setCoachTab('students')">${I.users} شنا‌آموزان</button><button class="tab ${coachTab==='approvals'?'active':''}" onclick="setCoachTab('approvals')">${I.check} تأییدها${pendingTotal>0?` (${fmtNum(pendingTotal)})`:''}</button><button class="tab ${coachTab==='sessions'?'active':''}" onclick="setCoachTab('sessions')">${I.calendar} جلسات</button><button class="tab ${coachTab==='records'?'active':''}" onclick="setCoachTab('records')">${I.trophy} رکورد ۴ شنا</button><button class="tab ${coachTab==='pool'?'active':''}" onclick="setCoachTab('pool')">${I.bank} مالی استخر</button><button class="tab ${coachTab==='settings'?'active':''}" onclick="setCoachTab('settings')">${I.settings} تنظیمات</button></div><div id="coachContent"></div></div></div>`;
   renderCoachContent();
 }
@@ -1097,225 +935,148 @@ function renderCoachContent() {
   if (coachTab === 'pool') { const sub = document.getElementById('poolSubContent'); if (sub) sub.innerHTML = poolView === 'payments' ? renderPoolPaymentsView() : renderPoolDebtsView(); }
 }
 function renderApprovalsTab() {
-  const renewals = (db.renewal_requests || []).filter(r => r.status === 'pending');
-  const insurances = (db.insurance_requests || []).filter(r => r.status === 'pending');
-  return `<div class="card"><div class="card-header"><div class="card-title">💳 رسیدهای تمدید (${fmtNum(renewals.length)})</div></div>${renewals.length===0?`<div class="empty">${I.empty}<p>درخواستی نیست</p></div>`:renewals.map(r=>`<div class="list-item"><div class="item-avatar">💳</div><div class="item-info"><h4>${escapeHtml(r.student_name)} — ${fmtMoney(r.payment_amount)}</h4><p>${toFaDate(r.payment_date)}</p></div><div class="item-actions"><button class="btn btn-success btn-sm" onclick="approveRenewalRequest(${r.id})">تأیید</button><button class="btn btn-danger btn-sm" onclick="rejectRenewalRequest(${r.id})">رد</button></div></div>`).join('')}</div>
+  const renewals = (db.renewal_requests||[]).filter(r=>r.status==='pending');
+  const insurances = (db.insurance_requests||[]).filter(r=>r.status==='pending');
+  return `<div class="card"><div class="card-header"><div class="card-title">💳 رسیدهای تمدید (${fmtNum(renewals.length)})</div><button class="btn btn-ghost btn-sm" onclick="pullCloudNow().then(()=>renderCoach())">🔄 بروزرسانی</button></div>${renewals.length===0?`<div class="empty">${I.empty}<p>درخواستی نیست</p></div>`:renewals.map(r=>`<div class="list-item"><div class="item-avatar">💳</div><div class="item-info"><h4>${escapeHtml(r.student_name)} — ${fmtMoney(r.payment_amount)}</h4><p>${toFaDate(r.payment_date)} • ${fmtNum(r.sessions_added||10)} جلسه${r.note?` • ${escapeHtml(r.note)}`:''}</p></div><div class="item-actions">${r.receipt?`<img src="${r.receipt}" class="receipt-thumb" onclick="openRenewalReceipt(${r.id})" title="مشاهده رسید">`:''}<button class="btn btn-success btn-sm" onclick="approveRenewalRequest(${r.id})">تأیید</button><button class="btn btn-danger btn-sm" onclick="rejectRenewalRequest(${r.id})">رد</button></div></div>`).join('')}</div>
   <div class="card"><div class="card-header"><div class="card-title">🏥 بیمه (${fmtNum(insurances.length)})</div></div>${insurances.length===0?`<div class="empty">${I.empty}<p>مدرکی نیست</p></div>`:insurances.map(r=>`<div class="list-item"><div class="item-avatar">🏥</div><div class="item-info"><h4>${escapeHtml(r.student_name)}</h4></div><div class="item-actions"><button class="btn btn-success btn-sm" onclick="approveInsuranceRequest(${r.id})">تأیید</button><button class="btn btn-danger btn-sm" onclick="rejectInsuranceRequest(${r.id})">رد</button></div></div>`).join('')}</div>`;
 }
 function renderStudentsTab() {
   const q = studentSearch.trim().toLowerCase();
-  const students = db.users.filter(u => u.role === 'student' && (!q || u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q))).sort((a,b) => a.name.localeCompare(b.name, 'fa'));
-  return `<div class="card"><div class="card-header"><div class="card-title">${I.users} شنا‌آموزان (${fmtNum(students.length)})</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="exportStudentsCSV()">📥 خروجی CSV</button><button class="btn btn-primary btn-sm" onclick="openStudentModal()">${I.plus} افزودن شنا‌آموز</button></div></div><input class="search-input" placeholder="جستجو..." value="${escapeHtml(studentSearch)}" oninput="studentSearch=this.value; renderCoachContent()">${students.length===0?`<div class="empty">${I.empty}<p>شنا‌آموزی یافت نشد</p></div>`:students.map(s=>{
-    const cc = s.credit<=0.5?'red':s.credit<=3?'amber':'green';
-    return `<div class="list-item ${!s.active?'disabled':''}"><div class="item-avatar">${initials(s.name)}</div><div class="item-info"><h4>${escapeHtml(s.name)}</h4><p>نام کاربری: <b>${escapeHtml(s.username)}</b></p><div class="item-meta"><span>شروع ترم: ${toFaDate(s.term_start_date)}</span><span>واریز شهریه: ${toFaDate(s.payment_date)} — ${fmtMoney(s.payment_amount)}</span></div></div><div class="item-actions"><span class="credit-badge ${cc}">${fmtCredit(s.credit)} جلسه</span><button class="btn btn-primary btn-sm" onclick="openSessionModal(${s.id})">+ جلسه اختصاصی</button><button class="btn btn-success btn-sm" onclick="openRenewModal(${s.id})">تمدید</button><button class="btn btn-ghost btn-sm" onclick="openAdjustModal(${s.id})">+/-</button><button class="btn btn-ghost btn-sm" onclick="openStudentModal(${s.id})">${I.edit} ویرایش</button><button class="btn btn-ghost btn-sm" onclick="toggleStudent(${s.id})">${s.active?'غیرفعال':'فعال'}</button><button class="btn btn-warning btn-sm" onclick="askResetStudentPolicy(${s.id})" ${s.policy_accepted?'':'disabled'}>ریست تعهدنامه</button><button class="btn btn-danger btn-sm" onclick="confirmDialog('حذف','حذف شود؟',()=>{deleteStudent(${s.id});renderCoach();},true)">حذف</button></div></div>`;
-  }).join('')}</div>`;
+  const students = db.users.filter(u=>u.role==='student'&&(!q||u.name.toLowerCase().includes(q)||u.username.toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'fa'));
+  return `<div class="card"><div class="card-header"><div class="card-title">${I.users} شنا‌آموزان (${fmtNum(students.length)})</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="exportStudentsCSV()">📥 خروجی CSV</button><button class="btn btn-primary btn-sm" onclick="openStudentModal()">${I.plus} افزودن شنا‌آموز</button></div></div><input class="search-input" placeholder="جستجو..." value="${escapeHtml(studentSearch)}" oninput="studentSearch=this.value; renderCoachContent()">${students.length===0?`<div class="empty">${I.empty}<p>شنا‌آموزی یافت نشد</p></div>`:students.map(s=>{const cc=s.credit<=0.5?'red':s.credit<=3?'amber':'green';return `<div class="list-item ${!s.active?'disabled':''}"><div class="item-avatar">${initials(s.name)}</div><div class="item-info"><h4>${escapeHtml(s.name)}</h4><p>نام کاربری: <b>${escapeHtml(s.username)}</b></p><div class="item-meta"><span>شروع ترم: ${toFaDate(s.term_start_date)}</span><span>واریز شهریه: ${toFaDate(s.payment_date)} — ${fmtMoney(s.payment_amount)}</span></div></div><div class="item-actions"><span class="credit-badge ${cc}">${fmtCredit(s.credit)} جلسه</span><button class="btn btn-primary btn-sm" onclick="openSessionModal(${s.id})">+ جلسه اختصاصی</button><button class="btn btn-success btn-sm" onclick="openRenewModal(${s.id})">تمدید</button><button class="btn btn-ghost btn-sm" onclick="openAdjustModal(${s.id})">+/-</button><button class="btn btn-ghost btn-sm" onclick="openStudentModal(${s.id})">${I.edit} ویرایش</button><button class="btn btn-ghost btn-sm" onclick="toggleStudent(${s.id})">${s.active?'غیرفعال':'فعال'}</button><button class="btn btn-warning btn-sm" onclick="askResetStudentPolicy(${s.id})" ${s.policy_accepted?'':'disabled'}>ریست تعهدنامه</button><button class="btn btn-danger btn-sm" onclick="confirmDialog('حذف','حذف شود؟',()=>{deleteStudent(${s.id});renderCoach();},true)">حذف</button></div></div>`;}).join('')}</div>`;
 }
 function renderSessionsTab() {
-  const students = db.users.filter(u => u.role === 'student').sort((a,b) => a.name.localeCompare(b.name, 'fa'));
-  let sessions = [...db.sessions].sort((a,b) => b.date.localeCompare(a.date));
-  if (sessionFilter !== 'all') sessions = sessions.filter(s => s.status === sessionFilter);
-  if (sessionScopeFilter !== 'all') sessions = sessions.filter(s => (s.scope === 'private' ? 'private' : 'group') === sessionScopeFilter);
-  if (sessionStudentFilter) sessions = sessions.filter(s => s.scope === 'private' && Number(s.student_id) === Number(sessionStudentFilter));
-  return `<div class="card"><div class="card-header"><div class="card-title">${I.calendar} جلسات (${fmtNum(sessions.length)})</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="exportSessionsCSV()">📥 خروجی CSV</button><button class="btn btn-primary btn-sm" onclick="openSessionModal()">${I.plus} ایجاد جلسه</button><button class="btn btn-ghost btn-sm" onclick="openBulkSessionModal()">ایجاد به تعداد دلخواه</button></div></div><div class="filter-row"><select onchange="sessionFilter=this.value; renderCoachContent()"><option value="all" ${sessionFilter==='all'?'selected':''}>همه وضعیت‌ها</option><option value="scheduled" ${sessionFilter==='scheduled'?'selected':''}>برنامه‌ریزی‌شده</option><option value="held" ${sessionFilter==='held'?'selected':''}>برگزارشده</option><option value="cancelled" ${sessionFilter==='cancelled'?'selected':''}>کنسل‌شده</option></select><select onchange="sessionScopeFilter=this.value; renderCoachContent()"><option value="all" ${sessionScopeFilter==='all'?'selected':''}>همه انواع جلسه</option><option value="group" ${sessionScopeFilter==='group'?'selected':''}>عمومی</option><option value="private" ${sessionScopeFilter==='private'?'selected':''}>اختصاصی</option></select><select onchange="sessionStudentFilter=this.value; renderCoachContent()"><option value="">همه شنا‌آموزان اختصاصی</option>${students.map(s=>`<option value="${s.id}" ${sessionStudentFilter==String(s.id)?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}</select></div>${sessions.length===0?`<div class="empty">${I.empty}<p>جلسه‌ای ثبت نشده</p></div>`:sessions.map(s=>{
-    const {day,month}=shortDay(s.date), lbl={held:'برگزار شد',cancelled:'کنسل شد',scheduled:'برنامه‌ریزی‌شده'}[s.status];
-    const isPrivate = s.scope === 'private';
-    const stu = isPrivate ? db.users.find(u => u.id === Number(s.student_id)) : null;
-    return `<div class="session-item"><div class="session-date"><div class="day">${day}</div><div class="month">${month}</div></div><div class="session-info"><h4>${dayTypeLabel(s.day_type, s.scope)} <span class="session-tag ${isPrivate?'private':s.day_type}">${fmtCredit(s.credit_value)} جلسه</span>${isPrivate && stu ? ` — <b>${escapeHtml(stu.name)}</b>` : ''}</h4><p>${toFaDate(s.date)}</p></div><div class="item-actions"><span class="session-status ${s.status}">${lbl}</span>${s.status!=='held'?`<button class="btn btn-success btn-sm" onclick="markSessionHeld(${s.id});renderCoach()">برگزار شد</button>`:''}${s.status!=='cancelled'?`<button class="btn btn-danger btn-sm" onclick="askCancelSession(${s.id})">کنسل</button>`:''}${s.status==='held'?`<button class="btn btn-ghost btn-sm" onclick="openAttendanceModal(${s.id})">حضور/غیاب</button>`:''}<button class="btn btn-ghost btn-sm" onclick="confirmDialog('حذف','حذف شود؟',()=>{deleteSession(${s.id});renderCoach();},true)">حذف</button></div></div>`;
-  }).join('')}</div>`;
+  const students = db.users.filter(u=>u.role==='student').sort((a,b)=>a.name.localeCompare(b.name,'fa'));
+  let sessions = [...db.sessions].sort((a,b)=>b.date.localeCompare(a.date));
+  if (sessionFilter!=='all') sessions = sessions.filter(s=>s.status===sessionFilter);
+  if (sessionScopeFilter!=='all') sessions = sessions.filter(s=>(s.scope==='private'?'private':'group')===sessionScopeFilter);
+  if (sessionStudentFilter) sessions = sessions.filter(s=>s.scope==='private'&&Number(s.student_id)===Number(sessionStudentFilter));
+  return `<div class="card"><div class="card-header"><div class="card-title">${I.calendar} جلسات (${fmtNum(sessions.length)})</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="exportSessionsCSV()">📥 خروجی CSV</button><button class="btn btn-primary btn-sm" onclick="openSessionModal()">${I.plus} ایجاد جلسه</button><button class="btn btn-ghost btn-sm" onclick="openBulkSessionModal()">ایجاد به تعداد دلخواه</button></div></div><div class="filter-row"><select onchange="sessionFilter=this.value; renderCoachContent()"><option value="all" ${sessionFilter==='all'?'selected':''}>همه وضعیت‌ها</option><option value="scheduled" ${sessionFilter==='scheduled'?'selected':''}>برنامه‌ریزی‌شده</option><option value="held" ${sessionFilter==='held'?'selected':''}>برگزارشده</option><option value="cancelled" ${sessionFilter==='cancelled'?'selected':''}>کنسل‌شده</option></select><select onchange="sessionScopeFilter=this.value; renderCoachContent()"><option value="all" ${sessionScopeFilter==='all'?'selected':''}>همه انواع جلسه</option><option value="group" ${sessionScopeFilter==='group'?'selected':''}>عمومی</option><option value="private" ${sessionScopeFilter==='private'?'selected':''}>اختصاصی</option></select><select onchange="sessionStudentFilter=this.value; renderCoachContent()"><option value="">همه شنا‌آموزان اختصاصی</option>${students.map(s=>`<option value="${s.id}" ${sessionStudentFilter==String(s.id)?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}</select></div>${sessions.length===0?`<div class="empty">${I.empty}<p>جلسه‌ای ثبت نشده</p></div>`:sessions.map(s=>{const{day,month}=shortDay(s.date),lbl={held:'برگزار شد',cancelled:'کنسل شد',scheduled:'برنامه‌ریزی‌شده'}[s.status],isPrivate=s.scope==='private',stu=isPrivate?db.users.find(u=>u.id===Number(s.student_id)):null;return `<div class="session-item"><div class="session-date"><div class="day">${day}</div><div class="month">${month}</div></div><div class="session-info"><h4>${dayTypeLabel(s.day_type,s.scope)} <span class="session-tag ${isPrivate?'private':s.day_type}">${fmtCredit(s.credit_value)} جلسه</span>${isPrivate&&stu?` — <b>${escapeHtml(stu.name)}</b>`:''}</h4><p>${toFaDate(s.date)}</p></div><div class="item-actions"><span class="session-status ${s.status}">${lbl}</span>${s.status!=='held'?`<button class="btn btn-success btn-sm" onclick="markSessionHeld(${s.id});renderCoach()">برگزار شد</button>`:''}${s.status!=='cancelled'?`<button class="btn btn-danger btn-sm" onclick="askCancelSession(${s.id})">کنسل</button>`:''}${s.status==='held'?`<button class="btn btn-ghost btn-sm" onclick="openAttendanceModal(${s.id})">حضور/غیاب</button>`:''}<button class="btn btn-ghost btn-sm" onclick="confirmDialog('حذف','حذف شود؟',()=>{deleteSession(${s.id});renderCoach();},true)">حذف</button></div></div>`;}).join('')}</div>`;
 }
-function askCancelSession(sid) {
-  openModal(`<h3>کنسل کردن جلسه</h3><form id="cancelForm"><div class="form-field"><label>علت</label><input name="reason"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-danger-solid">ثبت</button></div></form>`, m => {
-    m.querySelector('#cancelForm').onsubmit = e => { e.preventDefault(); markSessionCancelled(sid, new FormData(e.target).get('reason')); closeModal(); renderCoach(); };
-  });
-}
-function renderChartStats(group) {
-  const times = group.map(r => r.time_seconds);
-  return `<div class="chart-stats"><div class="stat-item"><div class="stat-lbl">تعداد</div><div class="stat-val">${fmtNum(group.length)}</div></div><div class="stat-item best"><div class="stat-lbl">🏆 بهترین</div><div class="stat-val">${formatChartTime(Math.min(...times))}</div></div><div class="stat-item"><div class="stat-lbl">میانگین</div><div class="stat-val">${formatChartTime(times.reduce((a,b)=>a+b,0)/times.length)}</div></div><div class="stat-item"><div class="stat-lbl">ضعیف‌ترین</div><div class="stat-val">${formatChartTime(Math.max(...times))}</div></div></div>`;
-}
+function askCancelSession(sid) { openModal(`<h3>کنسل کردن جلسه</h3><form id="cancelForm"><div class="form-field"><label>علت</label><input name="reason"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-danger-solid">ثبت</button></div></form>`, m => { m.querySelector('#cancelForm').onsubmit = e => { e.preventDefault(); markSessionCancelled(sid, new FormData(e.target).get('reason')); closeModal(); renderCoach(); }; }); }
+function renderChartStats(group) { const times=group.map(r=>r.time_seconds); return `<div class="chart-stats"><div class="stat-item"><div class="stat-lbl">تعداد</div><div class="stat-val">${fmtNum(group.length)}</div></div><div class="stat-item best"><div class="stat-lbl">🏆 بهترین</div><div class="stat-val">${formatChartTime(Math.min(...times))}</div></div><div class="stat-item"><div class="stat-lbl">میانگین</div><div class="stat-val">${formatChartTime(times.reduce((a,b)=>a+b,0)/times.length)}</div></div><div class="stat-item"><div class="stat-lbl">ضعیف‌ترین</div><div class="stat-val">${formatChartTime(Math.max(...times))}</div></div></div>`; }
 function renderRecordsTab() {
-  const students = db.users.filter(u => u.role === 'student');
-  const allMonths = [...new Set(db.records.map(r => persianMonthKey(r.date)))].filter(Boolean).sort((a,b)=>b.localeCompare(a));
+  const students = db.users.filter(u=>u.role==='student');
+  const allMonths = [...new Set(db.records.map(r=>persianMonthKey(r.date)))].filter(Boolean).sort((a,b)=>b.localeCompare(a));
   let recs = [...db.records].sort((a,b)=>b.date.localeCompare(a.date));
-  if (coachChartMonth) recs = recs.filter(r => persianMonthKey(r.date) === coachChartMonth);
-  if (coachChartStudent) recs = recs.filter(r => r.student_id === Number(coachChartStudent));
+  if (coachChartMonth) recs = recs.filter(r=>persianMonthKey(r.date)===coachChartMonth);
+  if (coachChartStudent) recs = recs.filter(r=>r.student_id===Number(coachChartStudent));
   const filterBar = `<div class="filter-row"><select onchange="coachChartMonth=this.value; renderCoachContent()"><option value="">📅 همه ماه‌ها</option>${allMonths.map(m=>`<option value="${m}" ${coachChartMonth===m?'selected':''}>${persianMonthLabel(m)}</option>`).join('')}</select><select onchange="coachChartStudent=this.value; renderCoachContent()"><option value="">👥 همه شنا‌آموزان</option>${students.map(s=>`<option value="${s.id}" ${coachChartStudent==String(s.id)?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}</select><div class="view-toggle"><button class="${coachRecordsView==='list'?'active':''}" onclick="coachRecordsView='list'; renderCoachContent()">📋 لیست</button><button class="${coachRecordsView==='chart'?'active':''}" onclick="coachRecordsView='chart'; renderCoachContent()">📈 نمودار</button></div></div>`;
   let body;
   if (coachRecordsView === 'list') {
-    body = recs.length === 0 ? `<div class="empty">${I.empty}<p>رکوردی یافت نشد</p></div>` : `<div class="table-wrap"><table class="data-table"><thead><tr><th>شنا‌آموز</th><th>نوع شنا</th><th>مسافت</th><th>زمان</th><th>تاریخ</th><th>عملیات</th></tr></thead><tbody>${recs.map(r=>{ const stu=db.users.find(u=>u.id===r.student_id), st=STROKE_MAP[r.stroke]||{name:r.stroke,icon:'🏊',color:'#0ea5e9'}; return `<tr><td>${stu?escapeHtml(stu.name):'—'}</td><td style="color:${st.color};font-weight:600">${st.icon} ${st.name}</td><td>${fmtNum(r.distance)} متر</td><td style="font-family:monospace;font-weight:700">${formatTime(r.time_seconds)}</td><td>${toFaDate(r.date)}</td><td><button class="btn btn-danger btn-sm" onclick="confirmDialog('حذف','حذف شود؟',()=>{deleteRecord(${r.id});renderCoach();},true)">حذف</button></td></tr>`; }).join('')}</tbody></table></div>`;
+    body = recs.length===0?`<div class="empty">${I.empty}<p>رکوردی یافت نشد</p></div>`:`<div class="table-wrap"><table class="data-table"><thead><tr><th>شنا‌آموز</th><th>نوع شنا</th><th>مسافت</th><th>زمان</th><th>تاریخ</th><th>عملیات</th></tr></thead><tbody>${recs.map(r=>{const stu=db.users.find(u=>u.id===r.student_id),st=STROKE_MAP[r.stroke]||{name:r.stroke,icon:'🏊',color:'#0ea5e9'};return `<tr><td>${stu?escapeHtml(stu.name):'—'}</td><td style="color:${st.color};font-weight:600">${st.icon} ${st.name}</td><td>${fmtNum(r.distance)} متر</td><td style="font-family:monospace;font-weight:700">${formatTime(r.time_seconds)}</td><td>${toFaDate(r.date)}</td><td><button class="btn btn-danger btn-sm" onclick="confirmDialog('حذف','حذف شود؟',()=>{deleteRecord(${r.id});renderCoach();},true)">حذف</button></td></tr>`;}).join('')}</tbody></table></div>`;
   } else {
-    const groups = {}; recs.forEach(r => { const k = `${r.student_id}|${r.stroke}|${r.distance}`; (groups[k] = groups[k] || []).push(r); });
-    body = Object.keys(groups).length === 0 ? `<div class="empty">${I.empty}<p>رکوردی یافت نشد</p></div>` : Object.values(groups).map(group => { const r0=group[0], stu=db.users.find(u=>u.id===r0.student_id), st=STROKE_MAP[r0.stroke]||{name:r0.stroke,icon:'🏊',color:'#0ea5e9'}; return `<div class="chart-card"><div class="chart-header"><div class="chart-title" style="color:${st.color}">${st.icon} ${st.name} — ${fmtNum(r0.distance)} متر</div><div style="font-size:12px;color:var(--muted)">${stu?escapeHtml(stu.name):'—'}</div></div>${renderLineChart(group, st.color)}${renderChartStats(group)}</div>`; }).join('');
+    const groups={}; recs.forEach(r=>{const k=`${r.student_id}|${r.stroke}|${r.distance}`;(groups[k]=groups[k]||[]).push(r);});
+    body = Object.keys(groups).length===0?`<div class="empty">${I.empty}<p>رکوردی یافت نشد</p></div>`:Object.values(groups).map(group=>{const r0=group[0],stu=db.users.find(u=>u.id===r0.student_id),st=STROKE_MAP[r0.stroke]||{name:r0.stroke,icon:'🏊',color:'#0ea5e9'};return `<div class="chart-card"><div class="chart-header"><div class="chart-title" style="color:${st.color}">${st.icon} ${st.name} — ${fmtNum(r0.distance)} متر</div><div style="font-size:12px;color:var(--muted)">${stu?escapeHtml(stu.name):'—'}</div></div>${renderLineChart(group,st.color)}${renderChartStats(group)}</div>`;}).join('');
   }
   return `<div class="card"><div class="card-header"><div class="card-title">${I.trophy} رکوردهای شنا (${fmtNum(recs.length)})</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="exportRecordsCSV()">📥 خروجی CSV</button><button class="btn btn-primary btn-sm" onclick="openRecordModal()">${I.plus} ثبت رکورد</button></div></div>${filterBar}${body}</div>`;
 }
 function renderPoolTab() {
-  const rate = db.pool_rate ?? DEFAULT_POOL_RATE, { alloc, credit } = computeDebtAllocation();
-  const debt = getPoolDebt(), paid = getPoolPaid(), balance = debt - paid, currentDebt = Math.max(0, balance);
-  const unsettled = (db.pool_debts || []).filter(d => (alloc[d.id]?.remaining || 0) > 0).length;
+  const rate=db.pool_rate??DEFAULT_POOL_RATE,{alloc,credit}=computeDebtAllocation(),debt=getPoolDebt(),paid=getPoolPaid(),balance=debt-paid,currentDebt=Math.max(0,balance);
+  const unsettled=(db.pool_debts||[]).filter(d=>(alloc[d.id]?.remaining||0)>0).length;
   return `<div class="hero-debt ${currentDebt>0?'':credit>0?'credit':'zero'}"><div class="lbl">${currentDebt>0?'💰 بدهی به استخر':credit>0?'✅ طلب از استخر':'✅ تسویه کامل'}</div><div class="val">${currentDebt>0?fmtMoney(currentDebt):credit>0?fmtMoney(credit):'تسویه کامل'}</div><div class="sub">شارژ: ${fmtMoney(debt)} • پرداختی: ${fmtMoney(paid)}</div></div><div class="card"><div class="card-header"><div class="card-title">${I.bank} مالی استخر</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="exportPoolCSV()">📥 خروجی CSV</button><button class="btn btn-ghost btn-sm" onclick="openPoolRateModal()">⚙️ نرخ: ${fmtMoney(rate)}</button><button class="btn btn-primary btn-sm" onclick="openAddPaymentModal()">${I.plus} ثبت پرداخت</button></div></div></div><div class="sub-tabs"><button class="sub-tab ${poolView==='debts'?'active':''}" onclick="poolView='debts'; renderCoachContent()">📋 بدهی‌های باز (${fmtNum(unsettled)})</button><button class="sub-tab ${poolView==='payments'?'active':''}" onclick="poolView='payments'; renderCoachContent()">💳 پرداخت‌ها (${fmtNum((db.pool_payments||[]).length)})</button></div><div id="poolSubContent"></div>`;
 }
 function renderPoolDebtsView() {
-  const { alloc } = computeDebtAllocation(), allDebts = db.pool_debts || [];
-  const months = [...new Set(allDebts.map(d => persianMonthKey(d.date)))].filter(Boolean).sort().reverse();
-  let debts = poolMonthFilter ? allDebts.filter(d => persianMonthKey(d.date) === poolMonthFilter) : allDebts;
-  const bySession = {}; debts.forEach(d => { (bySession[d.session_id] = bySession[d.session_id] || []).push(d); });
-  let sessions = Object.entries(bySession).map(([sid, list]) => { const ses=db.sessions.find(s=>s.id===Number(sid)), paidAlloc=list.reduce((s,d)=>s+(alloc[d.id]?.paid||0),0), total=list.reduce((s,d)=>s+d.amount,0); return { sid:Number(sid), ses, list, paidAlloc, remaining:total-paidAlloc }; }).filter(x=>x.ses).sort((a,b)=>b.ses.date.localeCompare(a.ses.date));
-  const settled = sessions.filter(x=>x.remaining<=0); if (!poolShowSettled) sessions = sessions.filter(x=>x.remaining>0);
-  const filterBar = `<div class="card" style="padding:12px"><div class="filter-row" style="margin-bottom:0"><select onchange="poolMonthFilter=this.value; renderCoachContent()"><option value="">📅 همه ماه‌ها</option>${months.map(m=>`<option value="${m}" ${poolMonthFilter===m?'selected':''}>${persianMonthLabel(m)}</option>`).join('')}</select><label class="settled-toggle"><input type="checkbox" ${poolShowSettled?'checked':''} onchange="poolShowSettled=this.checked; renderCoachContent()">تسویه‌شده‌ها (${fmtNum(settled.length)})</label></div></div>`;
-  if (!sessions.length) return filterBar + `<div class="card"><div class="empty">${I.empty}<p>موردی یافت نشد</p></div></div>`;
-  return filterBar + `<div class="card">` + sessions.map(({sid, ses, list, remaining}) => { const {day,month}=shortDay(ses.date), isSettled=remaining<=0; return `<div class="debt-row ${isSettled?'settled':''}" onclick="toggleDebtDetail(${sid})"><div class="session-date"><div class="day">${day}</div><div class="month">${month}</div></div><div class="item-info"><h4>${dayTypeLabel(ses.day_type, ses.scope)} — ${toFaDate(ses.date)}</h4><p>${fmtNum(list.length)} حاضر</p></div><div>${isSettled?'<span class="credit-badge green">✅ تسویه</span>':`<span class="credit-badge red">${fmtMoney(remaining)}</span>`}</div></div><div id="debtDetail${sid}" class="debt-detail hidden">${list.map(d=>{const a=alloc[d.id]||{remaining:d.amount};return `<div class="debt-detail-row"><span>${escapeHtml(d.student_name)}</span><b>${a.remaining<=0?'✅ تسویه':fmtMoney(a.remaining)}</b></div>`;}).join('')}</div>`; }).join('') + `</div>`;
+  const {alloc}=computeDebtAllocation(),allDebts=db.pool_debts||[],months=[...new Set(allDebts.map(d=>persianMonthKey(d.date)))].filter(Boolean).sort().reverse();
+  let debts=poolMonthFilter?allDebts.filter(d=>persianMonthKey(d.date)===poolMonthFilter):allDebts;
+  const bySession={}; debts.forEach(d=>{(bySession[d.session_id]=bySession[d.session_id]||[]).push(d);});
+  let sessions=Object.entries(bySession).map(([sid,list])=>{const ses=db.sessions.find(s=>s.id===Number(sid)),paidAlloc=list.reduce((s,d)=>s+(alloc[d.id]?.paid||0),0),total=list.reduce((s,d)=>s+d.amount,0);return{sid:Number(sid),ses,list,paidAlloc,remaining:total-paidAlloc};}).filter(x=>x.ses).sort((a,b)=>b.ses.date.localeCompare(a.ses.date));
+  const settled=sessions.filter(x=>x.remaining<=0); if(!poolShowSettled)sessions=sessions.filter(x=>x.remaining>0);
+  const filterBar=`<div class="card" style="padding:12px"><div class="filter-row" style="margin-bottom:0"><select onchange="poolMonthFilter=this.value; renderCoachContent()"><option value="">📅 همه ماه‌ها</option>${months.map(m=>`<option value="${m}" ${poolMonthFilter===m?'selected':''}>${persianMonthLabel(m)}</option>`).join('')}</select><label class="settled-toggle"><input type="checkbox" ${poolShowSettled?'checked':''} onchange="poolShowSettled=this.checked; renderCoachContent()">تسویه‌شده‌ها (${fmtNum(settled.length)})</label></div></div>`;
+  if(!sessions.length) return filterBar+`<div class="card"><div class="empty">${I.empty}<p>موردی یافت نشد</p></div></div>`;
+  return filterBar+`<div class="card">`+sessions.map(({sid,ses,list,remaining})=>{const{day,month}=shortDay(ses.date),isSettled=remaining<=0;return `<div class="debt-row ${isSettled?'settled':''}" onclick="toggleDebtDetail(${sid})"><div class="session-date"><div class="day">${day}</div><div class="month">${month}</div></div><div class="item-info"><h4>${dayTypeLabel(ses.day_type,ses.scope)} — ${toFaDate(ses.date)}</h4><p>${fmtNum(list.length)} حاضر</p></div><div>${isSettled?'<span class="credit-badge green">✅ تسویه</span>':`<span class="credit-badge red">${fmtMoney(remaining)}</span>`}</div></div><div id="debtDetail${sid}" class="debt-detail hidden">${list.map(d=>{const a=alloc[d.id]||{remaining:d.amount};return `<div class="debt-detail-row"><span>${escapeHtml(d.student_name)}</span><b>${a.remaining<=0?'✅ تسویه':fmtMoney(a.remaining)}</b></div>`;}).join('')}</div>`;}).join('')+`</div>`;
 }
 function renderPoolPaymentsView() {
-  const payments = [...(db.pool_payments || [])].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  if (!payments.length) return `<div class="card"><div class="empty">${I.empty}<p>پرداختی ثبت نشده</p></div></div>`;
-  return `<div class="card">` + payments.map(p=>`<div class="list-item"><div class="item-avatar">💳</div><div class="item-info"><h4>${fmtMoney(p.amount)}</h4><p>${toFaDate(p.date)}</p></div><div class="item-actions">${p.receipt?`<img src="${p.receipt}" class="receipt-thumb" onclick="openReceipt(${p.id})">`:''}<button class="btn btn-danger btn-sm" onclick="confirmDeletePayment(${p.id})">حذف</button></div></div>`).join('') + `</div>`;
+  const payments=[...(db.pool_payments||[])].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  if(!payments.length) return `<div class="card"><div class="empty">${I.empty}<p>پرداختی ثبت نشده</p></div></div>`;
+  return `<div class="card">`+payments.map(p=>`<div class="list-item"><div class="item-avatar">💳</div><div class="item-info"><h4>${fmtMoney(p.amount)}</h4><p>${toFaDate(p.date)}</p></div><div class="item-actions">${p.receipt?`<img src="${p.receipt}" class="receipt-thumb" onclick="openReceipt(${p.id})">`:''}<button class="btn btn-danger btn-sm" onclick="confirmDeletePayment(${p.id})">حذف</button></div></div>`).join('')+`</div>`;
 }
-function openPoolRateModal() { openModal(`<h3>نرخ استخر</h3><form id="rateForm"><div class="form-field"><label>نرخ (تومان)</label><input name="rate" type="number" required value="${db.pool_rate ?? DEFAULT_POOL_RATE}" min="0"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ذخیره</button></div></form>`, m => { m.querySelector('#rateForm').onsubmit = e => { e.preventDefault(); db.pool_rate = Number(new FormData(e.target).get('rate')); saveDB(); closeModal(); renderCoachContent(); }; }); }
+function openPoolRateModal() { openModal(`<h3>نرخ استخر</h3><form id="rateForm"><div class="form-field"><label>نرخ (تومان)</label><input name="rate" type="number" required value="${db.pool_rate??DEFAULT_POOL_RATE}" min="0"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ذخیره</button></div></form>`, m=>{m.querySelector('#rateForm').onsubmit=e=>{e.preventDefault();db.pool_rate=Number(new FormData(e.target).get('rate'));saveDB();closeModal();renderCoachContent();};}); }
 function openAddPaymentModal() {
-  const balance = getPoolBalance();
-  openModal(`<h3>ثبت پرداخت به استخر</h3><form id="paymentForm"><div class="form-grid two"><div class="form-field"><label>تاریخ *</label>${jalaliDateInput('date', localDateISO())}</div><div class="form-field"><label>مبلغ *</label><input name="amount" type="number" required min="1" value="${balance>0?Math.round(balance):''}"></div><div class="form-field" style="grid-column:1/-1"><label>توضیحات</label><input name="note"></div><div class="form-field" style="grid-column:1/-1"><label>فیش</label><input name="receipt" type="file" accept="image/*"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ثبت</button></div></form>`, m => {
-    m.querySelector('#paymentForm').onsubmit = async e => { e.preventDefault(); const fd=new FormData(e.target), isoDate=jalaliToGregorian(fd.get('date')); if (!isoDate) return toast('تاریخ نامعتبر','error'); const file=fd.get('receipt'); const receiptData=(file&&file.size>0)?await compressImage(file,500,0.55):null; addPoolPayment({date:isoDate,amount:Number(fd.get('amount')),note:fd.get('note'),receipt:receiptData}); closeModal(); poolView='payments'; renderCoachContent(); };
-  });
+  const balance=getPoolBalance();
+  openModal(`<h3>ثبت پرداخت به استخر</h3><form id="paymentForm"><div class="form-grid two"><div class="form-field"><label>تاریخ *</label>${jalaliDateInput('date',localDateISO())}</div><div class="form-field"><label>مبلغ *</label><input name="amount" type="number" required min="1" value="${balance>0?Math.round(balance):''}"></div><div class="form-field" style="grid-column:1/-1"><label>توضیحات</label><input name="note"></div><div class="form-field" style="grid-column:1/-1"><label>فیش</label><input name="receipt" type="file" accept="image/*"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ثبت</button></div></form>`, m=>{m.querySelector('#paymentForm').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),isoDate=jalaliToGregorian(fd.get('date'));if(!isoDate)return toast('تاریخ نامعتبر','error');const file=fd.get('receipt');const receiptData=(file&&file.size>0)?await compressImage(file,500,0.55):null;addPoolPayment({date:isoDate,amount:Number(fd.get('amount')),note:fd.get('note'),receipt:receiptData});closeModal();poolView='payments';renderCoachContent();};});
 }
-function openReceipt(pid) { const p=(db.pool_payments||[]).find(x=>x.id===pid); if(!p||!p.receipt) return; openModal(`<h3>رسید</h3><img src="${p.receipt}" style="max-width:100%;border-radius:12px"><div class="modal-actions"><button class="btn btn-danger btn-sm" onclick="confirmDeleteReceipt(${pid})">حذف فیش</button><button class="btn btn-ghost" onclick="closeModal()">بستن</button></div>`); }
+function openReceipt(pid) { const p=(db.pool_payments||[]).find(x=>x.id===pid); if(!p||!p.receipt)return; openModal(`<h3>رسید</h3><img src="${p.receipt}" style="max-width:100%;border-radius:12px"><div class="modal-actions"><button class="btn btn-danger btn-sm" onclick="confirmDeleteReceipt(${pid})">حذف فیش</button><button class="btn btn-ghost" onclick="closeModal()">بستن</button></div>`); }
 function renderSettingsTab() {
   const curTheme = getTheme();
   return `<div class="card"><div class="card-header"><div class="card-title">🎨 ظاهر</div></div><div class="theme-options"><button type="button" class="theme-option ${curTheme==='light'?'active':''}" onclick="setTheme('light')"><span class="ico">☀️</span><span class="txt">تم روز</span></button><button type="button" class="theme-option ${curTheme==='dark'?'active':''}" onclick="setTheme('dark')"><span class="ico">🌙</span><span class="txt">تم شب</span></button></div></div>
-  <div class="card"><div class="card-header"><div class="card-title">☁️ همگام‌سازی ابری</div></div><div class="form-field"><label>Anon Key</label><input id="cloudKeyInput" value="${escapeHtml(storage.getItem('swim_cloud_anon_key')||'')}"></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="saveCloudKey()">ذخیره</button><button class="btn btn-ghost btn-sm" onclick="pullCloudNow()">همگام‌سازی</button></div></div>
+  <div class="card"><div class="card-header"><div class="card-title">☁️ همگام‌سازی ابری</div></div><div class="form-field"><label>Anon Key</label><input id="cloudKeyInput" value="${escapeHtml(storage.getItem('swim_cloud_anon_key')||'')}"></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="saveCloudKey()">ذخیره</button><button class="btn btn-ghost btn-sm" onclick="pullCloudNow().then(()=>renderCoachContent())">همگام‌سازی</button></div></div>
   <div class="card"><div class="card-header"><div class="card-title">💾 بکاپ</div></div><div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" onclick="downloadBackup()">بکاپ</button><button class="btn btn-warning btn-sm" onclick="openRestoreModal()">بازیابی</button></div></div>`;
 }
 function renderStudent() {
-  const stu = currentUser;
-  const heldSessions = db.sessions.filter(s => s.status === 'held' && (s.scope !== 'private' || Number(s.student_id) === stu.id)).sort((a,b) => b.date.localeCompare(a.date));
-  const myRecords = db.records.filter(r => r.student_id === stu.id);
-  const maxCredit = Math.max(10, Math.ceil(stu.credit || 0)), circ = 2 * Math.PI * 42, dashOffset = circ * (1 - Math.max(0, Math.min(1, (stu.credit || 0) / maxCredit)));
+  const stu=currentUser;
+  const heldSessions=db.sessions.filter(s=>s.status==='held'&&(s.scope!=='private'||Number(s.student_id)===stu.id)).sort((a,b)=>b.date.localeCompare(a.date));
+  const myRecords=db.records.filter(r=>r.student_id===stu.id);
+  const maxCredit=Math.max(10,Math.ceil(stu.credit||0)),circ=2*Math.PI*42,dashOffset=circ*(1-Math.max(0,Math.min(1,(stu.credit||0)/maxCredit)));
   app.innerHTML = `<div class="app"><header class="app-header"><div class="brand"><div class="brand-logo">${I.wave}</div><div class="brand-text"><h2>پنل شنا‌آموز</h2><p>${escapeHtml(stu.name)}</p></div></div><div style="display:flex;gap:8px;align-items:center">${themeIconBtn()}<button class="btn btn-ghost btn-icon" onclick="logout()">${I.logout}</button></div></header><div class="app-body"><div class="credit-hero"><div class="credit-ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}"/></svg><div class="inner"><div class="num">${fmtCredit(stu.credit)}</div><div class="unit">جلسه</div></div></div><div><h2>سلام ${escapeHtml(stu.name)} 👋</h2><button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="renderStudentRenewalPolicy(true)">تمدید اعتبار</button></div></div><div class="tabs"><button class="tab ${studentTab==='home'?'active':''}" onclick="studentTab='home';renderStudent()">${I.home} خانه</button><button class="tab ${studentTab==='records'?'active':''}" onclick="studentTab='records';renderStudent()">${I.trophy} رکورد ۴ شنا</button></div><div id="studentContent"></div></div></div>`;
-  const el = document.getElementById('studentContent');
-  if (studentTab === 'home') el.innerHTML = `<div class="card">${heldSessions.map(s=>{const att=db.attendance.find(a=>a.session_id===s.id&&a.student_id===stu.id);return `<div class="session-item"><div></div><div><h4>${dayTypeLabel(s.day_type, s.scope)}</h4><p>${toFaDate(s.date)}</p></div><div>${att?.present?'<span class="session-status held">حاضر</span>':'<span class="session-status cancelled">غایب</span>'}</div></div>`;}).join('')}</div>`;
-  else el.innerHTML = `<div class="card"><div class="stroke-cards">${STROKES.map(st=>{const dists=[...new Set(myRecords.filter(r=>r.stroke===st.key).map(r=>r.distance))].sort((a,b)=>a-b);return `<div class="stroke-card" style="--stroke-color:${st.color}"><div class="stroke-header"><div class="stroke-icon">${st.icon}</div><div class="stroke-name">${st.name}</div></div>${dists.map(d=>`<div class="stroke-best"><span>${d}m</span><span class="time">🏆 ${formatTime(bestTime(stu.id,st.key,d))}</span></div>`).join('')}</div>`;}).join('')}</div></div>`;
+  const el=document.getElementById('studentContent');
+  if(studentTab==='home') el.innerHTML=`<div class="card">${heldSessions.map(s=>{const att=db.attendance.find(a=>a.session_id===s.id&&a.student_id===stu.id);return `<div class="session-item"><div></div><div><h4>${dayTypeLabel(s.day_type,s.scope)}</h4><p>${toFaDate(s.date)}</p></div><div>${att?.present?'<span class="session-status held">حاضر</span>':'<span class="session-status cancelled">غایب</span>'}</div></div>`;}).join('')}</div>`;
+  else el.innerHTML=`<div class="card"><div class="stroke-cards">${STROKES.map(st=>{const dists=[...new Set(myRecords.filter(r=>r.stroke===st.key).map(r=>r.distance))].sort((a,b)=>a-b);return `<div class="stroke-card" style="--stroke-color:${st.color}"><div class="stroke-header"><div class="stroke-icon">${st.icon}</div><div class="stroke-name">${st.name}</div></div>${dists.map(d=>`<div class="stroke-best"><span>${d}m</span><span class="time">🏆 ${formatTime(bestTime(stu.id,st.key,d))}</span></div>`).join('')}</div>`;}).join('')}</div></div>`;
 }
 function openStudentModal(sid=null) {
-  const s = sid ? db.users.find(u => u.id === sid) : null, today = localDateISO(), ins = s && ['unknown','valid','expired'].includes(s.insurance_status) ? s.insurance_status : 'unknown';
-  openModal(`<h3>${s?'ویرایش شنا‌آموز':'افزودن شنا‌آموز'}</h3><form id="studentForm"><div class="form-grid two"><div class="form-field"><label>نام *</label><input name="name" required value="${s?escapeHtml(s.name):''}"></div><div class="form-field"><label>نام کاربری *</label><input name="username" required value="${s?escapeHtml(s.username):''}"></div><div class="form-field"><label>رمز *</label><input name="password" type="password" ${s?'':'required'}></div><div class="form-field"><label>تلفن</label><input name="phone" value="${s?escapeHtml(s.phone||''):''}"></div><div class="form-field"><label>بیمه</label><select name="insurance_status"><option value="unknown" ${ins==='unknown'?'selected':''}>نامشخص</option><option value="valid" ${ins==='valid'?'selected':''}>معتبر</option><option value="expired" ${ins==='expired'?'selected':''}>منقضی</option></select></div><div class="form-field"><label>شروع ترم *</label>${jalaliDateInput('term_start_date', s?s.term_start_date:today)}</div><div class="form-field"><label>واریز شهریه *</label>${jalaliDateInput('payment_date', s?s.payment_date:today)}</div><div class="form-field" style="grid-column:1/-1"><label>مبلغ شهریه</label><input name="payment_amount" type="number" required value="${s?s.payment_amount:DEFAULT_TUITION}"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ذخیره</button></div></form>`, m => {
-    m.querySelector('#studentForm').onsubmit = e => { e.preventDefault(); const raw=Object.fromEntries(new FormData(e.target).entries()), startIso=jalaliToGregorian(raw.term_start_date), payIso=jalaliToGregorian(raw.payment_date); if(!startIso||!payIso) return toast('تاریخ نامعتبر','error'); const d={...raw,term_start_date:startIso,payment_date:payIso}; if(s) updateStudent(s.id,d); else addStudent(d); closeModal(); renderCoach(); };
-  });
+  const s=sid?db.users.find(u=>u.id===sid):null,today=localDateISO(),ins=s&&['unknown','valid','expired'].includes(s.insurance_status)?s.insurance_status:'unknown';
+  openModal(`<h3>${s?'ویرایش شنا‌آموز':'افزودن شنا‌آموز'}</h3><form id="studentForm"><div class="form-grid two"><div class="form-field"><label>نام *</label><input name="name" required value="${s?escapeHtml(s.name):''}"></div><div class="form-field"><label>نام کاربری *</label><input name="username" required value="${s?escapeHtml(s.username):''}"></div><div class="form-field"><label>رمز *</label><input name="password" type="password" ${s?'':'required'}></div><div class="form-field"><label>تلفن</label><input name="phone" value="${s?escapeHtml(s.phone||''):''}"></div><div class="form-field"><label>بیمه</label><select name="insurance_status"><option value="unknown" ${ins==='unknown'?'selected':''}>نامشخص</option><option value="valid" ${ins==='valid'?'selected':''}>معتبر</option><option value="expired" ${ins==='expired'?'selected':''}>منقضی</option></select></div><div class="form-field"><label>شروع ترم *</label>${jalaliDateInput('term_start_date',s?s.term_start_date:today)}</div><div class="form-field"><label>واریز شهریه *</label>${jalaliDateInput('payment_date',s?s.payment_date:today)}</div><div class="form-field" style="grid-column:1/-1"><label>مبلغ شهریه</label><input name="payment_amount" type="number" required value="${s?s.payment_amount:DEFAULT_TUITION}"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ذخیره</button></div></form>`, m=>{m.querySelector('#studentForm').onsubmit=e=>{e.preventDefault();const raw=Object.fromEntries(new FormData(e.target).entries()),startIso=jalaliToGregorian(raw.term_start_date),payIso=jalaliToGregorian(raw.payment_date);if(!startIso||!payIso)return toast('تاریخ نامعتبر','error');const d={...raw,term_start_date:startIso,payment_date:payIso};if(s)updateStudent(s.id,d);else addStudent(d);closeModal();renderCoach();};});
 }
 function openRenewModal(sid, fromStudent=false) {
-  const s = db.users.find(u => u.id === sid), today = localDateISO();
-  if (fromStudent) {
-    openModal(`<h3>تمدید اشتراک</h3><form id="renewReqForm"><div class="form-grid two"><div class="form-field"><label>تاریخ *</label>${jalaliDateInput('payment_date', today)}</div><div class="form-field"><label>مبلغ *</label><input name="payment_amount" type="number" required value="${DEFAULT_TUITION}"></div><div class="form-field" style="grid-column:1/-1"><label>رسید *</label><input name="receipt" type="file" accept="image/*" required></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ارسال</button></div></form>`, m => {
-      m.querySelector('#renewReqForm').onsubmit = async e => { e.preventDefault(); const fd=new FormData(e.target), payIso=jalaliToGregorian(fd.get('payment_date')); if(!payIso) return toast('تاریخ نامعتبر','error'); const receiptData=await compressImage(fd.get('receipt'),500,0.55); submitRenewalRequest(sid,{payment_date:payIso,payment_amount:Number(fd.get('payment_amount')),sessions_added:10,receipt:receiptData}); closeModal(); render(); };
+  const s=db.users.find(u=>u.id===sid),today=localDateISO();
+  if(fromStudent){
+    openModal(`<h3>تمدید اشتراک</h3><form id="renewReqForm"><div class="form-grid two"><div class="form-field"><label>تاریخ *</label>${jalaliDateInput('payment_date',today)}</div><div class="form-field"><label>مبلغ *</label><input name="payment_amount" type="number" required value="${DEFAULT_TUITION}"></div><div class="form-field"><label>تعداد جلسات</label><input name="sessions_added" type="number" min="1" value="10"></div><div class="form-field"><label>توضیحات</label><input name="note"></div><div class="form-field" style="grid-column:1/-1"><label>رسید *</label><input name="receipt" type="file" accept="image/*" required></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ارسال</button></div></form>`, m=>{
+      m.querySelector('#renewReqForm').onsubmit=async e=>{
+        e.preventDefault();
+        const fd=new FormData(e.target),payIso=jalaliToGregorian(fd.get('payment_date'));
+        if(!payIso)return toast('تاریخ نامعتبر','error');
+        const file=fd.get('receipt'); if(!file||!file.size)return toast('فایل رسید را انتخاب کنید','error');
+        const receiptData=await compressImage(file,500,0.55);
+        await submitRenewalRequest(sid,{payment_date:payIso,payment_amount:Number(fd.get('payment_amount')),sessions_added:Number(fd.get('sessions_added'))||10,note:fd.get('note'),receipt:receiptData});
+        closeModal(); render();
+      };
     }); return;
   }
-  openModal(`<h3>تمدید اعتبار</h3><form id="renewForm"><div class="form-grid two"><div class="form-field"><label>تاریخ *</label>${jalaliDateInput('payment_date', today)}</div><div class="form-field"><label>مبلغ *</label><input name="payment_amount" type="number" required value="${DEFAULT_TUITION}"></div><div class="form-field" style="grid-column:1/-1"><label>تعداد جلسات *</label><input name="sessions_added" type="number" required value="10" min="1"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">تمدید</button></div></form>`, m => {
-    m.querySelector('#renewForm').onsubmit = e => { e.preventDefault(); const raw=Object.fromEntries(new FormData(e.target).entries()), payIso=jalaliToGregorian(raw.payment_date); if(!payIso) return toast('تاریخ نامعتبر','error'); renewStudent(sid,{...raw,payment_date:payIso}); closeModal(); renderCoach(); };
-  });
+  openModal(`<h3>تمدید اعتبار</h3><form id="renewForm"><div class="form-grid two"><div class="form-field"><label>تاریخ *</label>${jalaliDateInput('payment_date',today)}</div><div class="form-field"><label>مبلغ *</label><input name="payment_amount" type="number" required value="${DEFAULT_TUITION}"></div><div class="form-field" style="grid-column:1/-1"><label>تعداد جلسات *</label><input name="sessions_added" type="number" required value="10" min="1"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">تمدید</button></div></form>`, m=>{m.querySelector('#renewForm').onsubmit=e=>{e.preventDefault();const raw=Object.fromEntries(new FormData(e.target).entries()),payIso=jalaliToGregorian(raw.payment_date);if(!payIso)return toast('تاریخ نامعتبر','error');renewStudent(sid,{...raw,payment_date:payIso});closeModal();renderCoach();};});
 }
 function openAdjustModal(sid) {
-  const s = db.users.find(u => u.id === sid);
-  openModal(`<h3>تغییر اعتبار</h3><form id="adjForm"><div class="form-field"><label>تعداد</label><input id="adjAmount" type="number" step="0.5" min="0.5" required value="1"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="button" class="btn btn-danger-solid" id="sub">-</button><button type="button" class="btn btn-success" id="add">+</button></div></form>`, m => {
-    const apply = sign => { s.credit = Math.round((Number(s.credit) + sign * Number(m.querySelector('#adjAmount').value)) * 10) / 10; saveDB(); closeModal(); renderCoach(); };
-    m.querySelector('#sub').onclick = () => apply(-1); m.querySelector('#add').onclick = () => apply(1);
-  });
+  const s=db.users.find(u=>u.id===sid);
+  openModal(`<h3>تغییر اعتبار</h3><form id="adjForm"><div class="form-field"><label>تعداد</label><input id="adjAmount" type="number" step="0.5" min="0.5" required value="1"></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="button" class="btn btn-danger-solid" id="sub">-</button><button type="button" class="btn btn-success" id="add">+</button></div></form>`, m=>{const apply=sign=>{s.credit=Math.round((Number(s.credit)+sign*Number(m.querySelector('#adjAmount').value))*10)/10;saveDB();closeModal();renderCoach();};m.querySelector('#sub').onclick=()=>apply(-1);m.querySelector('#add').onclick=()=>apply(1);});
 }
-function openSessionModal(preselectedStudentId = null) {
-  const students = db.users.filter(u => u.role === 'student').sort((a,b) => a.name.localeCompare(b.name, 'fa'));
-  const isPrivateDefault = Boolean(preselectedStudentId);
-  openModal(`<h3>ایجاد جلسه</h3><form id="sesForm"><div class="form-grid two"><div class="form-field"><label>نوع جلسه *</label><select name="scope" id="sesScope"><option value="group" ${!isPrivateDefault?'selected':''}>عمومی (همه شنا‌آموزان فعال)</option><option value="private" ${isPrivateDefault?'selected':''}>اختصاصی (تک‌نفره)</option></select></div><div class="form-field" id="sesStudentWrap" class="${!isPrivateDefault?'hidden':''}"><label>شنا‌آموز *</label><select name="student_id">${students.map(s=>`<option value="${s.id}" ${Number(preselectedStudentId)===s.id?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}</select></div><div class="form-field"><label>تاریخ *</label>${jalaliDateInput('date', localDateISO())}</div><div class="form-field" id="sesCreditWrap"><label>ارزش کسر اعتبار</label><input name="credit_value" type="number" step="0.5" min="0.5" value="1"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ایجاد</button></div></form>`, m => {
-    const scopeSel = m.querySelector('#sesScope');
-    const stuWrap = m.querySelector('#sesStudentWrap');
-    const credWrap = m.querySelector('#sesCreditWrap');
-    const syncFields = () => {
-      const priv = scopeSel.value === 'private';
-      stuWrap.classList.toggle('hidden', !priv);
-      credWrap.classList.toggle('hidden', !priv);
-    };
-    syncFields();
-    scopeSel.onchange = syncFields;
-    m.querySelector('#sesForm').onsubmit = e => {
-      e.preventDefault();
-      const f = new FormData(e.target);
-      const iso = jalaliToGregorian(f.get('date'));
-      if (!iso) return toast('تاریخ نامعتبر', 'error');
-      const scope = f.get('scope');
-      addSession(iso, scope, f.get('student_id'), f.get('credit_value'));
-      closeModal();
-      coachTab = 'sessions';
-      renderCoach();
-    };
+function openSessionModal(preselectedStudentId=null) {
+  const students=db.users.filter(u=>u.role==='student').sort((a,b)=>a.name.localeCompare(b.name,'fa')),isPrivateDefault=Boolean(preselectedStudentId);
+  openModal(`<h3>ایجاد جلسه</h3><form id="sesForm"><div class="form-grid two"><div class="form-field"><label>نوع جلسه *</label><select name="scope" id="sesScope"><option value="group" ${!isPrivateDefault?'selected':''}>عمومی</option><option value="private" ${isPrivateDefault?'selected':''}>اختصاصی</option></select></div><div class="form-field ${!isPrivateDefault?'hidden':''}" id="sesStudentWrap"><label>شنا‌آموز *</label><select name="student_id">${students.map(s=>`<option value="${s.id}" ${Number(preselectedStudentId)===s.id?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}</select></div><div class="form-field"><label>تاریخ *</label>${jalaliDateInput('date',localDateISO())}</div><div class="form-field ${!isPrivateDefault?'hidden':''}" id="sesCreditWrap"><label>ارزش کسر اعتبار</label><input name="credit_value" type="number" step="0.5" min="0.5" value="1"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ایجاد</button></div></form>`, m=>{
+    const scopeSel=m.querySelector('#sesScope'),stuWrap=m.querySelector('#sesStudentWrap'),credWrap=m.querySelector('#sesCreditWrap');
+    const sync=()=>{const p=scopeSel.value==='private';stuWrap.classList.toggle('hidden',!p);credWrap.classList.toggle('hidden',!p);};
+    sync(); scopeSel.onchange=sync;
+    m.querySelector('#sesForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),iso=jalaliToGregorian(f.get('date'));if(!iso)return toast('تاریخ نامعتبر','error');addSession(iso,f.get('scope'),f.get('student_id'),f.get('credit_value'));closeModal();coachTab='sessions';renderCoach();};
   });
 }
 function openBulkSessionModal() {
-  const students = db.users.filter(u => u.role === 'student').sort((a,b) => a.name.localeCompare(b.name, 'fa'));
-  openModal(`<h3>ایجاد گروهی / اختصاصی به تعداد دلخواه</h3><form id="bulkForm"><div class="form-grid two"><div class="form-field"><label>نوع جلسه *</label><select name="scope" id="bulkScope"><option value="group">عمومی (یکشنبه و چهارشنبه)</option><option value="private">اختصاصی (یک شنا‌آموز)</option></select></div><div class="form-field hidden" id="bulkStudentWrap"><label>شنا‌آموز *</label><select name="student_id">${students.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')}</select></div><div class="form-field"><label>از تاریخ *</label>${jalaliDateInput('from', localDateISO())}</div><div class="form-field"><label>تعداد *</label><input name="count" type="number" min="1" max="100" required value="10"></div><div class="form-field" id="bulkIntervalWrap"><label>فاصله روز (برای اختصاصی)</label><input name="interval_days" type="number" min="1" max="30" value="3"></div><div class="form-field" id="bulkCreditWrap"><label>ارزش کسر اعتبار</label><input name="credit_value" type="number" step="0.5" min="0.5" value="1"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ایجاد</button></div></form>`, m => {
-    const scopeSel = m.querySelector('#bulkScope');
-    const stuWrap = m.querySelector('#bulkStudentWrap');
-    const intWrap = m.querySelector('#bulkIntervalWrap');
-    const credWrap = m.querySelector('#bulkCreditWrap');
-    const syncFields = () => {
-      const priv = scopeSel.value === 'private';
-      stuWrap.classList.toggle('hidden', !priv);
-      intWrap.classList.toggle('hidden', !priv);
-      credWrap.classList.toggle('hidden', !priv);
-    };
-    syncFields();
-    scopeSel.onchange = syncFields;
-    m.querySelector('#bulkForm').onsubmit = e => {
-      e.preventDefault();
-      const f = new FormData(e.target), fromIso = jalaliToGregorian(f.get('from'));
-      if (!fromIso) return toast('تاریخ نامعتبر', 'error');
-      const scope = f.get('scope'), target = Number(f.get('count'));
-      let cur = new Date(fromIso + 'T12:00:00'), added = 0, guard = 0;
-      if (scope === 'private') {
-        const sid = Number(f.get('student_id'));
-        const stu = db.users.find(u => u.id === sid && u.role === 'student');
-        if (!stu) return toast('شنا‌آموز را انتخاب کنید', 'error');
-        const stepDays = Math.max(1, Number(f.get('interval_days')) || 3);
-        const cv = Math.max(0.5, Number(f.get('credit_value')) || 1);
-        while (added < target && guard < 400) {
-          const iso = localDateISO(cur);
-          if (!db.sessions.find(s => s.date === iso && s.scope === 'private' && Number(s.student_id) === sid)) {
-            db.sessions.push({ id: db.nextId++, date: iso, scope: 'private', student_id: sid, day_type: 'private', credit_value: cv, status: 'scheduled', cancel_reason: '' });
-            added++;
-          }
-          cur.setDate(cur.getDate() + stepDays);
-          guard++;
-        }
-      } else {
-        while (added < target && guard < 400) {
-          const wd = cur.getDay();
-          if (wd === 0 || wd === 3) {
-            const iso = localDateISO(cur);
-            if (!db.sessions.find(s => s.date === iso && s.scope !== 'private')) {
-              const dt = wd === 0 ? 'sunday' : 'wednesday';
-              db.sessions.push({ id: db.nextId++, date: iso, scope: 'group', student_id: null, day_type: dt, credit_value: creditValue(dt), status: 'scheduled', cancel_reason: '' });
-              added++;
-            }
-          }
-          cur.setDate(cur.getDate() + 1);
-          guard++;
-        }
-      }
-      saveDB(); toast(`${added} جلسه ایجاد شد`, 'success'); closeModal(); renderCoach();
+  const students=db.users.filter(u=>u.role==='student').sort((a,b)=>a.name.localeCompare(b.name,'fa'));
+  openModal(`<h3>ایجاد گروهی / اختصاصی به تعداد دلخواه</h3><form id="bulkForm"><div class="form-grid two"><div class="form-field"><label>نوع جلسه *</label><select name="scope" id="bulkScope"><option value="group">عمومی</option><option value="private">اختصاصی</option></select></div><div class="form-field hidden" id="bulkStudentWrap"><label>شنا‌آموز *</label><select name="student_id">${students.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')}</select></div><div class="form-field"><label>از تاریخ *</label>${jalaliDateInput('from',localDateISO())}</div><div class="form-field"><label>تعداد *</label><input name="count" type="number" min="1" max="100" required value="10"></div><div class="form-field hidden" id="bulkIntervalWrap"><label>فاصله روز</label><input name="interval_days" type="number" min="1" max="30" value="3"></div><div class="form-field hidden" id="bulkCreditWrap"><label>ارزش کسر اعتبار</label><input name="credit_value" type="number" step="0.5" min="0.5" value="1"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ایجاد</button></div></form>`, m=>{
+    const scopeSel=m.querySelector('#bulkScope'),stuWrap=m.querySelector('#bulkStudentWrap'),intWrap=m.querySelector('#bulkIntervalWrap'),credWrap=m.querySelector('#bulkCreditWrap');
+    const sync=()=>{const p=scopeSel.value==='private';stuWrap.classList.toggle('hidden',!p);intWrap.classList.toggle('hidden',!p);credWrap.classList.toggle('hidden',!p);};
+    sync(); scopeSel.onchange=sync;
+    m.querySelector('#bulkForm').onsubmit=e=>{
+      e.preventDefault();const f=new FormData(e.target),fromIso=jalaliToGregorian(f.get('from'));if(!fromIso)return toast('تاریخ نامعتبر','error');
+      const scope=f.get('scope'),target=Number(f.get('count'));let cur=new Date(fromIso+'T12:00:00'),added=0,guard=0;
+      if(scope==='private'){const sid=Number(f.get('student_id')),stu=db.users.find(u=>u.id===sid&&u.role==='student');if(!stu)return toast('شنا‌آموز را انتخاب کنید','error');const stepDays=Math.max(1,Number(f.get('interval_days'))||3),cv=Math.max(0.5,Number(f.get('credit_value'))||1);while(added<target&&guard<400){const iso=localDateISO(cur);if(!db.sessions.find(s=>s.date===iso&&s.scope==='private'&&Number(s.student_id)===sid)){db.sessions.push({id:db.nextId++,date:iso,scope:'private',student_id:sid,day_type:'private',credit_value:cv,status:'scheduled',cancel_reason:''});added++;}cur.setDate(cur.getDate()+stepDays);guard++;}}
+      else{while(added<target&&guard<400){const wd=cur.getDay();if(wd===0||wd===3){const iso=localDateISO(cur);if(!db.sessions.find(s=>s.date===iso&&s.scope!=='private')){const dt=wd===0?'sunday':'wednesday';db.sessions.push({id:db.nextId++,date:iso,scope:'group',student_id:null,day_type:dt,credit_value:creditValue(dt),status:'scheduled',cancel_reason:''});added++;}}cur.setDate(cur.getDate()+1);guard++;}}
+      saveDB();toast(`${added} جلسه ایجاد شد`,'success');closeModal();renderCoach();
     };
   });
 }
 function openAttendanceModal(sid) {
-  const ses = db.sessions.find(s => s.id === sid);
-  const students = getSessionStudents(ses), existing = {};
-  db.attendance.filter(a => a.session_id === sid).forEach(a => existing[a.student_id] = a.present);
-  openModal(`<h3>حضور و غیاب${ses?.scope === 'private' ? ' (جلسه اختصاصی)' : ''}</h3><div id="attList">${students.length === 0 ? '<div class="empty"><p>شنا‌آموزی برای این جلسه یافت نشد</p></div>' : students.map(s=>`<div class="attendance-row"><label><input type="checkbox" data-id="${s.id}" ${existing[s.id]?'checked':''}><span>${escapeHtml(s.name)}</span></label></div>`).join('')}</div><div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">انصراف</button><button class="btn btn-primary" onclick="saveAttendanceUI(${sid})">ذخیره</button></div>`);
+  const ses=db.sessions.find(s=>s.id===sid),students=getSessionStudents(ses),existing={};
+  db.attendance.filter(a=>a.session_id===sid).forEach(a=>existing[a.student_id]=a.present);
+  openModal(`<h3>حضور و غیاب${ses?.scope==='private'?' (جلسه اختصاصی)':''}</h3><div id="attList">${students.length===0?'<div class="empty"><p>شنا‌آموزی یافت نشد</p></div>':students.map(s=>`<div class="attendance-row"><label><input type="checkbox" data-id="${s.id}" ${existing[s.id]?'checked':''}><span>${escapeHtml(s.name)}</span></label></div>`).join('')}</div><div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">انصراف</button><button class="btn btn-primary" onclick="saveAttendanceUI(${sid})">ذخیره</button></div>`);
 }
 function saveAttendanceUI(sid) { const items=[...document.querySelectorAll('#attList input[type=checkbox]')].map(c=>({student_id:Number(c.dataset.id),present:c.checked})); if(saveAttendance(sid,items)){closeModal();renderCoach();} }
 function openRecordModal() {
-  const students = db.users.filter(u => u.role === 'student'); if (!students.length) return toast('ابتدا شنا‌آموز اضافه کنید', 'error');
-  let swTimer=null, swStart=0, swElapsed=0, swRunning=false;
-  openModal(`<h3>ثبت رکورد</h3><div class="stopwatch-box"><div class="stopwatch-display" id="swDisplay">00:00.00</div><div class="stopwatch-actions"><button type="button" class="btn btn-success btn-sm" id="swStart">▶</button><button type="button" class="btn btn-warning btn-sm" id="swStop" disabled>⏸</button><button type="button" class="btn btn-ghost btn-sm" id="swReset">↺</button><button type="button" class="btn btn-primary btn-sm" id="swUse">📥</button></div></div><form id="recForm"><div class="form-grid two"><div class="form-field"><label>شنا‌آموز *</label><select name="student_id" required>${students.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')}</select></div><div class="form-field"><label>نوع شنا *</label><select name="stroke" required>${STROKES.map(st=>`<option value="${st.key}">${st.icon} ${st.name}</option>`).join('')}</select></div><div class="form-field"><label>مسافت *</label><select name="distance" id="recDistanceSelect">${DISTANCES.map(d=>`<option value="${d}">${d} متر</option>`).join('')}<option value="custom">دلخواه</option></select></div><div class="form-field hidden" id="customDistField"><label>متر</label><input name="custom_distance" id="customDistInput" type="number" min="1"></div><div class="form-field"><label>زمان *</label><input name="time" id="recTimeInput" required></div><div class="form-field"><label>تاریخ *</label>${jalaliDateInput('date', localDateISO())}</div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ثبت</button></div></form>`, m => {
-    const swDisp=m.querySelector('#swDisplay'), btnStart=m.querySelector('#swStart'), btnStop=m.querySelector('#swStop');
+  const students=db.users.filter(u=>u.role==='student');if(!students.length)return toast('ابتدا شنا‌آموز اضافه کنید','error');
+  let swTimer=null,swStart=0,swElapsed=0,swRunning=false;
+  openModal(`<h3>ثبت رکورد</h3><div class="stopwatch-box"><div class="stopwatch-display" id="swDisplay">00:00.00</div><div class="stopwatch-actions"><button type="button" class="btn btn-success btn-sm" id="swStart">▶</button><button type="button" class="btn btn-warning btn-sm" id="swStop" disabled>⏸</button><button type="button" class="btn btn-ghost btn-sm" id="swReset">↺</button><button type="button" class="btn btn-primary btn-sm" id="swUse">📥</button></div></div><form id="recForm"><div class="form-grid two"><div class="form-field"><label>شنا‌آموز *</label><select name="student_id" required>${students.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')}</select></div><div class="form-field"><label>نوع شنا *</label><select name="stroke" required>${STROKES.map(st=>`<option value="${st.key}">${st.icon} ${st.name}</option>`).join('')}</select></div><div class="form-field"><label>مسافت *</label><select name="distance" id="recDistanceSelect">${DISTANCES.map(d=>`<option value="${d}">${d} متر</option>`).join('')}<option value="custom">دلخواه</option></select></div><div class="form-field hidden" id="customDistField"><label>متر</label><input name="custom_distance" id="customDistInput" type="number" min="1"></div><div class="form-field"><label>زمان *</label><input name="time" id="recTimeInput" required></div><div class="form-field"><label>تاریخ *</label>${jalaliDateInput('date',localDateISO())}</div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ثبت</button></div></form>`, m=>{
+    const swDisp=m.querySelector('#swDisplay'),btnStart=m.querySelector('#swStart'),btnStop=m.querySelector('#swStop');
     const upd=()=>{swDisp.textContent=formatStopwatch(swRunning?swElapsed+(performance.now()-swStart):swElapsed);};
     const stop=()=>{if(!swRunning)return;swElapsed+=performance.now()-swStart;swRunning=false;clearInterval(swTimer);btnStart.disabled=false;btnStop.disabled=true;upd();};
     btnStart.onclick=()=>{swRunning=true;swStart=performance.now();swTimer=setInterval(upd,30);btnStart.disabled=true;btnStop.disabled=false;};
-    btnStop.onclick=stop; m.querySelector('#swReset').onclick=()=>{stop();swElapsed=0;upd();};
+    btnStop.onclick=stop;m.querySelector('#swReset').onclick=()=>{stop();swElapsed=0;upd();};
     m.querySelector('#swUse').onclick=()=>{const sec=(swRunning?swElapsed+(performance.now()-swStart):swElapsed)/1000;m.querySelector('#recTimeInput').value=sec.toFixed(2);};
     m.querySelector('#recDistanceSelect').onchange=e=>{const c=e.target.value==='custom';m.querySelector('#customDistField').classList.toggle('hidden',!c);m.querySelector('#customDistInput').required=c;};
     m.querySelector('#recForm').onsubmit=e=>{e.preventDefault();stop();const f=new FormData(e.target),sec=parseTime(f.get('time')),isoDate=jalaliToGregorian(f.get('date'));if(sec==null||!isoDate)return toast('نامعتبر','error');const dist=f.get('distance')==='custom'?Number(f.get('custom_distance')):Number(f.get('distance'));addRecord({student_id:f.get('student_id'),stroke:f.get('stroke'),distance:dist,time_seconds:sec,date:isoDate});closeModal();coachTab='records';renderCoach();};
@@ -1328,37 +1089,58 @@ render();
 (function() {
   const TABLE_URL = 'https://n8sgjmwf936zwps3og94.baas.arianet.app/rest/v1/swim_state';
   let cloudRowId = null, syncing = false, pushing = false, hasPendingLocalChanges = false, activePush = null;
-  const getCloudKey = () => (storage.getItem('swim_cloud_anon_key') || '').trim();
-  const cloudHeaders = (extra={}) => Object.assign({'apikey':getCloudKey(),'Authorization':'Bearer '+getCloudKey(),'Content-Type':'application/json'}, extra);
-  async function pullCloud() {
-    if (!getCloudKey() || syncing || pushing) return false; syncing = true;
+  const getCloudKey = () => (storage.getItem('swim_cloud_anon_key')||'').trim();
+  const cloudHeaders = (extra={}) => Object.assign({'apikey':getCloudKey(),'Authorization':'Bearer '+getCloudKey(),'Content-Type':'application/json'},extra);
+  async function pullCloud(force = false) {
+    if (!getCloudKey() || syncing || pushing) return false;
+    if (hasPendingLocalChanges && !force) return false;
+    syncing = true;
     try {
-      const res = await fetch(TABLE_URL + '?select=id,data&order=id.desc&limit=1', { headers: cloudHeaders() });
+      const res = await fetch(TABLE_URL+'?select=id,data&order=id.desc&limit=1',{headers:cloudHeaders()});
       if (!res.ok) return false;
       const rows = await res.json();
-      if (rows.length > 0) { cloudRowId = rows[0].id; const remote = rows[0].data; if (remote && Array.isArray(remote.users) && hasRealData(remote) && !hasPendingLocalChanges) { db = normalizeDB(remote); storage.setItem(DB_KEY, JSON.stringify(db)); } }
+      if (rows.length > 0) {
+        cloudRowId = rows[0].id;
+        const remote = rows[0].data;
+        if (remote && Array.isArray(remote.users) && hasRealData(remote)) {
+          const prevReqCount = (db.renewal_requests||[]).length;
+          db = normalizeDB(remote);
+          storage.setItem(DB_KEY, JSON.stringify(db));
+          if (currentUser?.role === 'coach' && coachTab === 'approvals' && (db.renewal_requests||[]).length !== prevReqCount) {
+            renderCoach();
+          }
+        }
+      }
       return true;
     } catch(e) { return false; } finally { syncing = false; }
   }
   async function pushCloud() {
-    if (!getCloudKey()) return false; if (activePush) return activePush; pushing = true;
+    if (!getCloudKey()) return false;
+    if (activePush) return activePush;
+    pushing = true;
     activePush = (async () => {
       try {
-        const body = JSON.stringify({ data: db });
-        if (cloudRowId != null) { const r = await fetch(TABLE_URL + '?id=eq.' + cloudRowId, { method:'PATCH', headers:cloudHeaders({'Prefer':'return=minimal'}), body }); if (r.ok) { hasPendingLocalChanges = false; return true; } }
-        const r2 = await fetch(TABLE_URL, { method:'POST', headers:cloudHeaders({'Prefer':'return=representation'}), body });
+        const body = JSON.stringify({data:db});
+        if (cloudRowId != null) {
+          const r = await fetch(TABLE_URL+'?id=eq.'+cloudRowId,{method:'PATCH',headers:cloudHeaders({'Prefer':'return=minimal'}),body});
+          if (r.ok) { hasPendingLocalChanges = false; return true; }
+        }
+        const r2 = await fetch(TABLE_URL,{method:'POST',headers:cloudHeaders({'Prefer':'return=representation'}),body});
         if (r2.ok) { const c = await r2.json(); if (c?.[0]?.id) cloudRowId = c[0].id; hasPendingLocalChanges = false; return true; }
+        console.warn('Cloud push failed:', r2.status);
         return false;
-      } catch(e) { return false; } finally { pushing = false; activePush = null; }
+      } catch(e) { console.warn('Cloud push error:', e); return false; } finally { pushing = false; activePush = null; }
     })();
     return activePush;
   }
   const origSave = saveDB; let timer = null;
-  saveDB = function() { db.updated_at = new Date().toISOString(); const ok = origSave(); hasPendingLocalChanges = true; clearTimeout(timer); timer = setTimeout(pushCloud, 500); return ok; };
+  saveDB = function() { db.updated_at = new Date().toISOString(); const ok = origSave(); hasPendingLocalChanges = true; clearTimeout(timer); timer = setTimeout(pushCloud, 400); return ok; };
   window.forcePushCloud = pushCloud;
-  window.saveCloudKey = async () => { const el = document.getElementById('cloudKeyInput'); if (!el?.value.trim()) return; storage.setItem('swim_cloud_anon_key', el.value.trim()); await pullCloud(); toast('ذخیره شد', 'success'); };
-  window.pullCloudNow = async () => { await pullCloud(); renderCoachContent(); };
-  pullCloud();
+  window.saveCloudKey = async () => { const el=document.getElementById('cloudKeyInput'); if(!el?.value.trim())return; storage.setItem('swim_cloud_anon_key',el.value.trim()); hasPendingLocalChanges=false; await pullCloud(true); toast('ذخیره و همگام‌سازی شد','success'); render(); };
+  window.pullCloudNow = async (force=true) => { await pullCloud(force); };
+  pullCloud(true);
+  setInterval(() => { if (getCloudKey() && !hasPendingLocalChanges) pullCloud(false); }, 8000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && getCloudKey() && !hasPendingLocalChanges) pullCloud(false); });
 })();
 </script>
 </body>
