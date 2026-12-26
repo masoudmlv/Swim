@@ -173,8 +173,10 @@ html[data-theme="dark"] .credit-badge.red{background:rgba(239,68,68,.2);color:#f
 .session-tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600}
 .session-tag.sunday{background:#e0e7ff;color:#3730a3}
 .session-tag.wednesday{background:#fce7f3;color:#9d174d}
+.session-tag.private{background:rgba(14,165,233,.15);color:#0369a1}
 html[data-theme="dark"] .session-tag.sunday{background:rgba(99,102,241,.25);color:#c7d2fe}
 html[data-theme="dark"] .session-tag.wednesday{background:rgba(236,72,153,.22);color:#fbcfe8}
+html[data-theme="dark"] .session-tag.private{background:rgba(14,165,233,.25);color:#7dd3fc}
 .session-status{padding:5px 10px;border-radius:20px;font-size:11px;font-weight:600;display:inline-flex;align-items:center;gap:5px}
 .session-status.held{background:#dcfce7;color:#166534}
 .session-status.cancelled{background:#fee2e2;color:#991b1b}
@@ -498,7 +500,6 @@ function jalaliToGregorian(jStr) {
   return `${g.gy}-${String(g.gm).padStart(2,'0')}-${String(g.gd).padStart(2,'0')}`;
 }
 function jalaliWeekdayIndex(jy, jm, jd) {
-  // 0 = شنبه, 1 = یکشنبه, ..., 6 = جمعه
   return (jalaliToJdn(jy, jm, jd) + 2) % 7;
 }
 function jalaliDateInput(name, isoValue, extraAttrs = '') {
@@ -624,7 +625,7 @@ function normalizeDB(d) {
   const policyVersion = Number(d.policy_version);
   d.policy_version = Number.isInteger(policyVersion) && policyVersion > 0 ? policyVersion : 1;
   d.users = d.users.filter(u => u && typeof u === 'object' && Number.isFinite(Number(u.id)) && (u.role === 'coach' || u.role === 'student'));
-  d.sessions = d.sessions.filter(s => s && typeof s === 'object' && Number.isFinite(Number(s.id)) && typeof s.date === 'string' && ['sunday','wednesday'].includes(s.day_type) && ['scheduled','held','cancelled'].includes(s.status));
+  d.sessions = d.sessions.filter(s => s && typeof s === 'object' && Number.isFinite(Number(s.id)) && typeof s.date === 'string' && ['scheduled','held','cancelled'].includes(s.status));
   d.deductions = d.deductions.filter(v => v && typeof v === 'object' && Number.isFinite(Number(v.session_id)) && Number.isFinite(Number(v.student_id)) && Number.isFinite(Number(v.amount)) && Number(v.amount) >= 0);
   d.attendance = d.attendance.filter(v => v && typeof v === 'object' && Number.isFinite(Number(v.session_id)) && Number.isFinite(Number(v.student_id)) && typeof v.present === 'boolean');
   d.records = d.records.filter(r => r && typeof r === 'object' && Number.isFinite(Number(r.student_id)) && Number.isFinite(Number(r.distance)) && Number(r.distance) > 0 && Number.isFinite(Number(r.time_seconds)) && Number(r.time_seconds) >= 0 && STROKES.some(stroke => stroke.key === r.stroke) && typeof r.date === 'string');
@@ -645,7 +646,14 @@ function normalizeDB(d) {
     u.renewal_approved_banner = u.renewal_approved_banner === true;
   });
   d.records.forEach(r => { r.id = Number(r.id) || 0; r.student_id = Number(r.student_id) || 0; r.distance = Number(r.distance) || 0; r.time_seconds = Number(r.time_seconds); });
-  d.sessions.forEach(s => { s.id = Number(s.id) || 0; s.credit_value = s.day_type === 'wednesday' ? 1.5 : 1; });
+  d.sessions.forEach(s => {
+    s.id = Number(s.id) || 0;
+    s.scope = s.scope === 'private' ? 'private' : 'group';
+    s.student_id = s.scope === 'private' && Number.isFinite(Number(s.student_id)) ? Number(s.student_id) : null;
+    if (!['sunday','wednesday','private'].includes(s.day_type)) s.day_type = s.scope === 'private' ? 'private' : 'sunday';
+    const cv = Number(s.credit_value);
+    s.credit_value = Number.isFinite(cv) && cv > 0 ? cv : (s.day_type === 'wednesday' ? 1.5 : 1);
+  });
   d.nextId = Number.isFinite(Number(d.nextId)) && Number(d.nextId) >= 1 ? Number(d.nextId) : 1000;
   d.pool_rate = Number.isFinite(Number(d.pool_rate)) && Number(d.pool_rate) >= 0 ? Number(d.pool_rate) : DEFAULT_POOL_RATE;
   if (!d.users.find(u => u.role === 'coach')) d.users.unshift({id:1, username:'coach', password:'coach123', name:'مربی', role:'coach', phone:'', active:true});
@@ -690,7 +698,7 @@ function saveDB() {
 let currentUser = null;
 try { const s = storage.getItem('swim_user_v4') || storage.getItem('swim_user_v3') || storage.getItem('swim_user'); if (s) currentUser = JSON.parse(s); } catch (e) {}
 
-let coachTab = 'students', studentTab = 'home', studentSearch = '', sessionFilter = 'all';
+let coachTab = 'students', studentTab = 'home', studentSearch = '', sessionFilter = 'all', sessionScopeFilter = 'all', sessionStudentFilter = '';
 let coachRecordsView = 'list', coachChartMonth = '', coachChartStudent = '';
 let poolView = 'debts', poolMonthFilter = '', poolShowSettled = false;
 
@@ -708,7 +716,7 @@ const localDateISO = (date = new Date()) => {
 };
 const toFaDate = iso => (!iso ? '—' : (gregorianToJalali(iso.slice(0, 10)) ? toFaDigits(gregorianToJalali(iso.slice(0, 10))) : iso));
 const dayTypeOf = iso => { const wd = new Date(iso + 'T12:00:00').getDay(); return wd === 0 ? 'sunday' : wd === 3 ? 'wednesday' : null; };
-const dayTypeLabel = t => t === 'sunday' ? 'یکشنبه' : t === 'wednesday' ? 'چهارشنبه' : '—';
+const dayTypeLabel = (t, scope) => scope === 'private' || t === 'private' ? 'اختصاصی' : t === 'sunday' ? 'یکشنبه' : t === 'wednesday' ? 'چهارشنبه' : '—';
 const creditValue = t => t === 'wednesday' ? 1.5 : 1;
 const initials = name => (!name ? '؟' : name.trim().split(/\s+/).map(w => w[0]).slice(0,2).join('').toUpperCase());
 const shortDay = iso => {
@@ -725,6 +733,72 @@ function parseTime(str) {
 }
 function formatTime(sec) { if (sec == null || isNaN(sec)) return '—'; if (sec < 60) return sec.toFixed(2) + ' ث'; const m = Math.floor(sec / 60); return `${m}:${(sec - m * 60).toFixed(2).padStart(5, '0')}`; }
 function formatStopwatch(ms) { const totalSec = ms / 1000, m = Math.floor(totalSec / 60); return `${String(m).padStart(2,'0')}:${(totalSec - m * 60).toFixed(2).padStart(5,'0')}`; }
+
+// ============================================================
+// خروجی گرفتن از گزارش‌ها (CSV سازگار با اکسل فارسی)
+// ============================================================
+function downloadCSV(filename, headers, rows) {
+  const escapeCell = v => {
+    const s = String(v ?? '').replace(/"/g, '""');
+    return `"${s}"`;
+  };
+  const lines = [headers.map(escapeCell).join(','), ...rows.map(r => r.map(escapeCell).join(','))];
+  const csv = '\uFEFF' + lines.join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('گزارش CSV دانلود شد', 'success');
+}
+function exportStudentsCSV() {
+  const students = db.users.filter(u => u.role === 'student').sort((a,b) => a.name.localeCompare(b.name, 'fa'));
+  downloadCSV(
+    `students-${localDateISO()}.csv`,
+    ['نام', 'نام کاربری', 'تلفن', 'وضعیت', 'اعتبار (جلسه)', 'شروع ترم', 'تاریخ واریز', 'مبلغ شهریه', 'بیمه'],
+    students.map(s => [s.name, s.username, s.phone || '', s.active ? 'فعال' : 'غیرفعال', s.credit, toFaDate(s.term_start_date), toFaDate(s.payment_date), s.payment_amount || 0, s.insurance_status || 'unknown'])
+  );
+}
+function exportSessionsCSV() {
+  const sessions = [...db.sessions].sort((a,b) => b.date.localeCompare(a.date));
+  downloadCSV(
+    `sessions-${localDateISO()}.csv`,
+    ['تاریخ شمسی', 'نوع جلسه', 'شنا‌آموز اختصاصی', 'ارزش اعتبار', 'وضعیت', 'تعداد حاضرین'],
+    sessions.map(s => {
+      const stu = s.scope === 'private' ? db.users.find(u => u.id === s.student_id) : null;
+      const presentCount = db.attendance.filter(a => a.session_id === s.id && a.present).length;
+      return [toFaDate(s.date), s.scope === 'private' ? 'اختصاصی' : 'عمومی', stu ? stu.name : '—', s.credit_value, s.status, presentCount];
+    })
+  );
+}
+function exportRecordsCSV() {
+  const recs = [...db.records].sort((a,b) => b.date.localeCompare(a.date));
+  downloadCSV(
+    `records-${localDateISO()}.csv`,
+    ['شنا‌آموز', 'نوع شنا', 'مسافت (متر)', 'زمان (ثانیه)', 'تاریخ شمسی', 'یادداشت'],
+    recs.map(r => {
+      const stu = db.users.find(u => u.id === r.student_id);
+      const st = STROKE_MAP[r.stroke];
+      return [stu ? stu.name : '—', st ? st.name : r.stroke, r.distance, r.time_seconds, toFaDate(r.date), r.notes || ''];
+    })
+  );
+}
+function exportPoolCSV() {
+  const { alloc } = computeDebtAllocation();
+  const debts = [...(db.pool_debts || [])].sort((a,b) => (b.date||'').localeCompare(a.date||''));
+  downloadCSV(
+    `pool-debts-${localDateISO()}.csv`,
+    ['تاریخ شمسی', 'شنا‌آموز', 'مبلغ شارژ', 'پرداخت‌شده', 'باقیمانده', 'وضعیت'],
+    debts.map(d => {
+      const a = alloc[d.id] || { paid: 0, remaining: d.amount };
+      return [toFaDate(d.date), d.student_name || '—', d.amount, a.paid, a.remaining, a.remaining <= 0 ? 'تسویه' : 'باز'];
+    })
+  );
+}
 
 const I = {
   wave:'<svg viewBox="0 0 24 24"><path d="M2 12c2-2 4-2 6 0s4 2 6 0 4-2 6 0 4 2 6 0" stroke-linecap="round"/><path d="M2 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0 4 2 6 0" stroke-linecap="round"/><path d="M2 6c2-2 4-2 6 0s4 2 6 0 4-2 6 0 4 2 6 0" stroke-linecap="round"/></svg>',
@@ -799,6 +873,13 @@ function computeDebtAllocation() {
   return { alloc, credit: remainingPayment };
 }
 
+function getSessionStudents(ses) {
+  if (ses && ses.scope === 'private' && ses.student_id) {
+    const s = db.users.find(u => u.id === Number(ses.student_id) && u.role === 'student');
+    return s ? [s] : [];
+  }
+  return db.users.filter(u => u.role === 'student' && u.active);
+}
 function refundSession(sid) {
   db.deductions.filter(d => d.session_id === sid).forEach(d => { const s = db.users.find(u => u.id === d.student_id); if (s) s.credit = Math.round((s.credit + d.amount) * 10) / 10; });
   db.deductions = db.deductions.filter(d => d.session_id !== sid);
@@ -809,8 +890,9 @@ function applyAttendanceToSession(sid) {
   const ses = db.sessions.find(s => s.id === sid); if (!ses || ses.status !== 'held') return 0;
   const attMap = new Map(); db.attendance.filter(a => a.session_id === sid).forEach(a => attMap.set(Number(a.student_id), a.present === true));
   const rate = Number(db.pool_rate) >= 0 ? Number(db.pool_rate) : DEFAULT_POOL_RATE;
+  const targets = getSessionStudents(ses);
   let presentCount = 0;
-  db.users.filter(u => u.role === 'student' && u.active).forEach(s => {
+  targets.forEach(s => {
     if (!attMap.has(s.id)) return;
     const isPresent = attMap.get(s.id) === true;
     s.credit = Math.round((s.credit - ses.credit_value) * 10) / 10;
@@ -822,11 +904,20 @@ function applyAttendanceToSession(sid) {
 function markSessionHeld(sid) { const ses = db.sessions.find(s => s.id === sid); if (!ses || ses.status === 'held') return; refundSession(sid); ses.status = 'held'; ses.cancel_reason = ''; saveDB(); openAttendanceModal(sid); toast('جلسه برگزار شد — اکنون حضور را ثبت کنید', 'success'); }
 function markSessionCancelled(sid, reason='') { const ses = db.sessions.find(s => s.id === sid); if (!ses) return; refundSession(sid); ses.status = 'cancelled'; ses.cancel_reason = reason; saveDB(); toast('کنسل شد — اعتبار و بدهی استخر برگشت', 'warning'); }
 function deleteSession(sid) { const ses = db.sessions.find(s => s.id === sid); if (!ses) return; if (ses.status === 'held') refundSession(sid); db.sessions = db.sessions.filter(s => s.id !== sid); db.attendance = db.attendance.filter(a => a.session_id !== sid); saveDB(); toast('جلسه حذف شد', 'success'); }
-function addSession(dateStr) {
+function addSession(dateStr, scope = 'group', studentId = null, customCredit = null) {
   if (!dateStr) return toast('تاریخ را انتخاب کنید', 'error');
-  if (db.sessions.find(s => s.date === dateStr)) return toast('این تاریخ قبلاً ثبت شده', 'error');
-  const dt = dayTypeOf(dateStr); if (!dt) return toast('فقط یکشنبه یا چهارشنبه مجاز است', 'error');
-  db.sessions.push({ id: db.nextId++, date: dateStr, day_type: dt, credit_value: creditValue(dt), status: 'scheduled', cancel_reason: '' });
+  if (scope === 'group') {
+    if (db.sessions.find(s => s.date === dateStr && s.scope !== 'private')) return toast('این تاریخ عمومی قبلاً ثبت شده', 'error');
+    const dt = dayTypeOf(dateStr); if (!dt) return toast('برای جلسه عمومی فقط یکشنبه یا چهارشنبه مجاز است', 'error');
+    db.sessions.push({ id: db.nextId++, date: dateStr, scope: 'group', student_id: null, day_type: dt, credit_value: creditValue(dt), status: 'scheduled', cancel_reason: '' });
+  } else {
+    const sid = Number(studentId);
+    const stu = db.users.find(u => u.id === sid && u.role === 'student');
+    if (!stu) return toast('شنا‌آموز اختصاصی را انتخاب کنید', 'error');
+    if (db.sessions.find(s => s.date === dateStr && s.scope === 'private' && Number(s.student_id) === sid)) return toast('برای این شنا‌آموز در این تاریخ جلسه ثبت شده', 'error');
+    const cv = Number(customCredit) > 0 ? Number(customCredit) : 1;
+    db.sessions.push({ id: db.nextId++, date: dateStr, scope: 'private', student_id: sid, day_type: 'private', credit_value: cv, status: 'scheduled', cancel_reason: '' });
+  }
   saveDB(); toast('جلسه ایجاد شد', 'success');
 }
 function addStudent(data) {
@@ -1014,17 +1105,22 @@ function renderApprovalsTab() {
 function renderStudentsTab() {
   const q = studentSearch.trim().toLowerCase();
   const students = db.users.filter(u => u.role === 'student' && (!q || u.name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q))).sort((a,b) => a.name.localeCompare(b.name, 'fa'));
-  return `<div class="card"><div class="card-header"><div class="card-title">${I.users} شنا‌آموزان (${fmtNum(students.length)})</div><button class="btn btn-primary btn-sm" onclick="openStudentModal()">${I.plus} افزودن شنا‌آموز</button></div><input class="search-input" placeholder="جستجو..." value="${escapeHtml(studentSearch)}" oninput="studentSearch=this.value; renderCoachContent()">${students.length===0?`<div class="empty">${I.empty}<p>شنا‌آموزی یافت نشد</p></div>`:students.map(s=>{
+  return `<div class="card"><div class="card-header"><div class="card-title">${I.users} شنا‌آموزان (${fmtNum(students.length)})</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="exportStudentsCSV()">📥 خروجی CSV</button><button class="btn btn-primary btn-sm" onclick="openStudentModal()">${I.plus} افزودن شنا‌آموز</button></div></div><input class="search-input" placeholder="جستجو..." value="${escapeHtml(studentSearch)}" oninput="studentSearch=this.value; renderCoachContent()">${students.length===0?`<div class="empty">${I.empty}<p>شنا‌آموزی یافت نشد</p></div>`:students.map(s=>{
     const cc = s.credit<=0.5?'red':s.credit<=3?'amber':'green';
-    return `<div class="list-item ${!s.active?'disabled':''}"><div class="item-avatar">${initials(s.name)}</div><div class="item-info"><h4>${escapeHtml(s.name)}</h4><p>نام کاربری: <b>${escapeHtml(s.username)}</b></p><div class="item-meta"><span>شروع ترم: ${toFaDate(s.term_start_date)}</span><span>واریز شهریه: ${toFaDate(s.payment_date)} — ${fmtMoney(s.payment_amount)}</span></div></div><div class="item-actions"><span class="credit-badge ${cc}">${fmtCredit(s.credit)} جلسه</span><button class="btn btn-success btn-sm" onclick="openRenewModal(${s.id})">تمدید</button><button class="btn btn-ghost btn-sm" onclick="openAdjustModal(${s.id})">+/-</button><button class="btn btn-ghost btn-sm" onclick="openStudentModal(${s.id})">${I.edit} ویرایش</button><button class="btn btn-ghost btn-sm" onclick="toggleStudent(${s.id})">${s.active?'غیرفعال':'فعال'}</button><button class="btn btn-warning btn-sm" onclick="askResetStudentPolicy(${s.id})" ${s.policy_accepted?'':'disabled'}>ریست تعهدنامه</button><button class="btn btn-danger btn-sm" onclick="confirmDialog('حذف','حذف شود؟',()=>{deleteStudent(${s.id});renderCoach();},true)">حذف</button></div></div>`;
+    return `<div class="list-item ${!s.active?'disabled':''}"><div class="item-avatar">${initials(s.name)}</div><div class="item-info"><h4>${escapeHtml(s.name)}</h4><p>نام کاربری: <b>${escapeHtml(s.username)}</b></p><div class="item-meta"><span>شروع ترم: ${toFaDate(s.term_start_date)}</span><span>واریز شهریه: ${toFaDate(s.payment_date)} — ${fmtMoney(s.payment_amount)}</span></div></div><div class="item-actions"><span class="credit-badge ${cc}">${fmtCredit(s.credit)} جلسه</span><button class="btn btn-primary btn-sm" onclick="openSessionModal(${s.id})">+ جلسه اختصاصی</button><button class="btn btn-success btn-sm" onclick="openRenewModal(${s.id})">تمدید</button><button class="btn btn-ghost btn-sm" onclick="openAdjustModal(${s.id})">+/-</button><button class="btn btn-ghost btn-sm" onclick="openStudentModal(${s.id})">${I.edit} ویرایش</button><button class="btn btn-ghost btn-sm" onclick="toggleStudent(${s.id})">${s.active?'غیرفعال':'فعال'}</button><button class="btn btn-warning btn-sm" onclick="askResetStudentPolicy(${s.id})" ${s.policy_accepted?'':'disabled'}>ریست تعهدنامه</button><button class="btn btn-danger btn-sm" onclick="confirmDialog('حذف','حذف شود؟',()=>{deleteStudent(${s.id});renderCoach();},true)">حذف</button></div></div>`;
   }).join('')}</div>`;
 }
 function renderSessionsTab() {
+  const students = db.users.filter(u => u.role === 'student').sort((a,b) => a.name.localeCompare(b.name, 'fa'));
   let sessions = [...db.sessions].sort((a,b) => b.date.localeCompare(a.date));
   if (sessionFilter !== 'all') sessions = sessions.filter(s => s.status === sessionFilter);
-  return `<div class="card"><div class="card-header"><div class="card-title">${I.calendar} جلسات (${fmtNum(sessions.length)})</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="openSessionModal()">${I.plus} ایجاد جلسه</button><button class="btn btn-ghost btn-sm" onclick="openBulkSessionModal()">ایجاد به تعداد دلخواه</button></div></div><div class="filter-row"><select onchange="sessionFilter=this.value; renderCoachContent()"><option value="all" ${sessionFilter==='all'?'selected':''}>همه جلسات</option><option value="scheduled" ${sessionFilter==='scheduled'?'selected':''}>برنامه‌ریزی‌شده</option><option value="held" ${sessionFilter==='held'?'selected':''}>برگزارشده</option><option value="cancelled" ${sessionFilter==='cancelled'?'selected':''}>کنسل‌شده</option></select></div>${sessions.length===0?`<div class="empty">${I.empty}<p>جلسه‌ای ثبت نشده</p></div>`:sessions.map(s=>{
+  if (sessionScopeFilter !== 'all') sessions = sessions.filter(s => (s.scope === 'private' ? 'private' : 'group') === sessionScopeFilter);
+  if (sessionStudentFilter) sessions = sessions.filter(s => s.scope === 'private' && Number(s.student_id) === Number(sessionStudentFilter));
+  return `<div class="card"><div class="card-header"><div class="card-title">${I.calendar} جلسات (${fmtNum(sessions.length)})</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="exportSessionsCSV()">📥 خروجی CSV</button><button class="btn btn-primary btn-sm" onclick="openSessionModal()">${I.plus} ایجاد جلسه</button><button class="btn btn-ghost btn-sm" onclick="openBulkSessionModal()">ایجاد به تعداد دلخواه</button></div></div><div class="filter-row"><select onchange="sessionFilter=this.value; renderCoachContent()"><option value="all" ${sessionFilter==='all'?'selected':''}>همه وضعیت‌ها</option><option value="scheduled" ${sessionFilter==='scheduled'?'selected':''}>برنامه‌ریزی‌شده</option><option value="held" ${sessionFilter==='held'?'selected':''}>برگزارشده</option><option value="cancelled" ${sessionFilter==='cancelled'?'selected':''}>کنسل‌شده</option></select><select onchange="sessionScopeFilter=this.value; renderCoachContent()"><option value="all" ${sessionScopeFilter==='all'?'selected':''}>همه انواع جلسه</option><option value="group" ${sessionScopeFilter==='group'?'selected':''}>عمومی</option><option value="private" ${sessionScopeFilter==='private'?'selected':''}>اختصاصی</option></select><select onchange="sessionStudentFilter=this.value; renderCoachContent()"><option value="">همه شنا‌آموزان اختصاصی</option>${students.map(s=>`<option value="${s.id}" ${sessionStudentFilter==String(s.id)?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}</select></div>${sessions.length===0?`<div class="empty">${I.empty}<p>جلسه‌ای ثبت نشده</p></div>`:sessions.map(s=>{
     const {day,month}=shortDay(s.date), lbl={held:'برگزار شد',cancelled:'کنسل شد',scheduled:'برنامه‌ریزی‌شده'}[s.status];
-    return `<div class="session-item"><div class="session-date"><div class="day">${day}</div><div class="month">${month}</div></div><div class="session-info"><h4>${dayTypeLabel(s.day_type)} <span class="session-tag ${s.day_type}">${fmtCredit(s.credit_value)} جلسه</span></h4><p>${toFaDate(s.date)}</p></div><div class="item-actions"><span class="session-status ${s.status}">${lbl}</span>${s.status!=='held'?`<button class="btn btn-success btn-sm" onclick="markSessionHeld(${s.id});renderCoach()">برگزار شد</button>`:''}${s.status!=='cancelled'?`<button class="btn btn-danger btn-sm" onclick="askCancelSession(${s.id})">کنسل</button>`:''}${s.status==='held'?`<button class="btn btn-ghost btn-sm" onclick="openAttendanceModal(${s.id})">حضور/غیاب</button>`:''}<button class="btn btn-ghost btn-sm" onclick="confirmDialog('حذف','حذف شود؟',()=>{deleteSession(${s.id});renderCoach();},true)">حذف</button></div></div>`;
+    const isPrivate = s.scope === 'private';
+    const stu = isPrivate ? db.users.find(u => u.id === Number(s.student_id)) : null;
+    return `<div class="session-item"><div class="session-date"><div class="day">${day}</div><div class="month">${month}</div></div><div class="session-info"><h4>${dayTypeLabel(s.day_type, s.scope)} <span class="session-tag ${isPrivate?'private':s.day_type}">${fmtCredit(s.credit_value)} جلسه</span>${isPrivate && stu ? ` — <b>${escapeHtml(stu.name)}</b>` : ''}</h4><p>${toFaDate(s.date)}</p></div><div class="item-actions"><span class="session-status ${s.status}">${lbl}</span>${s.status!=='held'?`<button class="btn btn-success btn-sm" onclick="markSessionHeld(${s.id});renderCoach()">برگزار شد</button>`:''}${s.status!=='cancelled'?`<button class="btn btn-danger btn-sm" onclick="askCancelSession(${s.id})">کنسل</button>`:''}${s.status==='held'?`<button class="btn btn-ghost btn-sm" onclick="openAttendanceModal(${s.id})">حضور/غیاب</button>`:''}<button class="btn btn-ghost btn-sm" onclick="confirmDialog('حذف','حذف شود؟',()=>{deleteSession(${s.id});renderCoach();},true)">حذف</button></div></div>`;
   }).join('')}</div>`;
 }
 function askCancelSession(sid) {
@@ -1050,13 +1146,13 @@ function renderRecordsTab() {
     const groups = {}; recs.forEach(r => { const k = `${r.student_id}|${r.stroke}|${r.distance}`; (groups[k] = groups[k] || []).push(r); });
     body = Object.keys(groups).length === 0 ? `<div class="empty">${I.empty}<p>رکوردی یافت نشد</p></div>` : Object.values(groups).map(group => { const r0=group[0], stu=db.users.find(u=>u.id===r0.student_id), st=STROKE_MAP[r0.stroke]||{name:r0.stroke,icon:'🏊',color:'#0ea5e9'}; return `<div class="chart-card"><div class="chart-header"><div class="chart-title" style="color:${st.color}">${st.icon} ${st.name} — ${fmtNum(r0.distance)} متر</div><div style="font-size:12px;color:var(--muted)">${stu?escapeHtml(stu.name):'—'}</div></div>${renderLineChart(group, st.color)}${renderChartStats(group)}</div>`; }).join('');
   }
-  return `<div class="card"><div class="card-header"><div class="card-title">${I.trophy} رکوردهای شنا (${fmtNum(recs.length)})</div><button class="btn btn-primary btn-sm" onclick="openRecordModal()">${I.plus} ثبت رکورد</button></div>${filterBar}${body}</div>`;
+  return `<div class="card"><div class="card-header"><div class="card-title">${I.trophy} رکوردهای شنا (${fmtNum(recs.length)})</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="exportRecordsCSV()">📥 خروجی CSV</button><button class="btn btn-primary btn-sm" onclick="openRecordModal()">${I.plus} ثبت رکورد</button></div></div>${filterBar}${body}</div>`;
 }
 function renderPoolTab() {
   const rate = db.pool_rate ?? DEFAULT_POOL_RATE, { alloc, credit } = computeDebtAllocation();
   const debt = getPoolDebt(), paid = getPoolPaid(), balance = debt - paid, currentDebt = Math.max(0, balance);
   const unsettled = (db.pool_debts || []).filter(d => (alloc[d.id]?.remaining || 0) > 0).length;
-  return `<div class="hero-debt ${currentDebt>0?'':credit>0?'credit':'zero'}"><div class="lbl">${currentDebt>0?'💰 بدهی به استخر':credit>0?'✅ طلب از استخر':'✅ تسویه کامل'}</div><div class="val">${currentDebt>0?fmtMoney(currentDebt):credit>0?fmtMoney(credit):'تسویه کامل'}</div><div class="sub">شارژ: ${fmtMoney(debt)} • پرداختی: ${fmtMoney(paid)}</div></div><div class="card"><div class="card-header"><div class="card-title">${I.bank} مالی استخر</div><div style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" onclick="openPoolRateModal()">⚙️ نرخ: ${fmtMoney(rate)}</button><button class="btn btn-primary btn-sm" onclick="openAddPaymentModal()">${I.plus} ثبت پرداخت</button></div></div></div><div class="sub-tabs"><button class="sub-tab ${poolView==='debts'?'active':''}" onclick="poolView='debts'; renderCoachContent()">📋 بدهی‌های باز (${fmtNum(unsettled)})</button><button class="sub-tab ${poolView==='payments'?'active':''}" onclick="poolView='payments'; renderCoachContent()">💳 پرداخت‌ها (${fmtNum((db.pool_payments||[]).length)})</button></div><div id="poolSubContent"></div>`;
+  return `<div class="hero-debt ${currentDebt>0?'':credit>0?'credit':'zero'}"><div class="lbl">${currentDebt>0?'💰 بدهی به استخر':credit>0?'✅ طلب از استخر':'✅ تسویه کامل'}</div><div class="val">${currentDebt>0?fmtMoney(currentDebt):credit>0?fmtMoney(credit):'تسویه کامل'}</div><div class="sub">شارژ: ${fmtMoney(debt)} • پرداختی: ${fmtMoney(paid)}</div></div><div class="card"><div class="card-header"><div class="card-title">${I.bank} مالی استخر</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="exportPoolCSV()">📥 خروجی CSV</button><button class="btn btn-ghost btn-sm" onclick="openPoolRateModal()">⚙️ نرخ: ${fmtMoney(rate)}</button><button class="btn btn-primary btn-sm" onclick="openAddPaymentModal()">${I.plus} ثبت پرداخت</button></div></div></div><div class="sub-tabs"><button class="sub-tab ${poolView==='debts'?'active':''}" onclick="poolView='debts'; renderCoachContent()">📋 بدهی‌های باز (${fmtNum(unsettled)})</button><button class="sub-tab ${poolView==='payments'?'active':''}" onclick="poolView='payments'; renderCoachContent()">💳 پرداخت‌ها (${fmtNum((db.pool_payments||[]).length)})</button></div><div id="poolSubContent"></div>`;
 }
 function renderPoolDebtsView() {
   const { alloc } = computeDebtAllocation(), allDebts = db.pool_debts || [];
@@ -1067,7 +1163,7 @@ function renderPoolDebtsView() {
   const settled = sessions.filter(x=>x.remaining<=0); if (!poolShowSettled) sessions = sessions.filter(x=>x.remaining>0);
   const filterBar = `<div class="card" style="padding:12px"><div class="filter-row" style="margin-bottom:0"><select onchange="poolMonthFilter=this.value; renderCoachContent()"><option value="">📅 همه ماه‌ها</option>${months.map(m=>`<option value="${m}" ${poolMonthFilter===m?'selected':''}>${persianMonthLabel(m)}</option>`).join('')}</select><label class="settled-toggle"><input type="checkbox" ${poolShowSettled?'checked':''} onchange="poolShowSettled=this.checked; renderCoachContent()">تسویه‌شده‌ها (${fmtNum(settled.length)})</label></div></div>`;
   if (!sessions.length) return filterBar + `<div class="card"><div class="empty">${I.empty}<p>موردی یافت نشد</p></div></div>`;
-  return filterBar + `<div class="card">` + sessions.map(({sid, ses, list, remaining}) => { const {day,month}=shortDay(ses.date), isSettled=remaining<=0; return `<div class="debt-row ${isSettled?'settled':''}" onclick="toggleDebtDetail(${sid})"><div class="session-date"><div class="day">${day}</div><div class="month">${month}</div></div><div class="item-info"><h4>${dayTypeLabel(ses.day_type)} — ${toFaDate(ses.date)}</h4><p>${fmtNum(list.length)} حاضر</p></div><div>${isSettled?'<span class="credit-badge green">✅ تسویه</span>':`<span class="credit-badge red">${fmtMoney(remaining)}</span>`}</div></div><div id="debtDetail${sid}" class="debt-detail hidden">${list.map(d=>{const a=alloc[d.id]||{remaining:d.amount};return `<div class="debt-detail-row"><span>${escapeHtml(d.student_name)}</span><b>${a.remaining<=0?'✅ تسویه':fmtMoney(a.remaining)}</b></div>`;}).join('')}</div>`; }).join('') + `</div>`;
+  return filterBar + `<div class="card">` + sessions.map(({sid, ses, list, remaining}) => { const {day,month}=shortDay(ses.date), isSettled=remaining<=0; return `<div class="debt-row ${isSettled?'settled':''}" onclick="toggleDebtDetail(${sid})"><div class="session-date"><div class="day">${day}</div><div class="month">${month}</div></div><div class="item-info"><h4>${dayTypeLabel(ses.day_type, ses.scope)} — ${toFaDate(ses.date)}</h4><p>${fmtNum(list.length)} حاضر</p></div><div>${isSettled?'<span class="credit-badge green">✅ تسویه</span>':`<span class="credit-badge red">${fmtMoney(remaining)}</span>`}</div></div><div id="debtDetail${sid}" class="debt-detail hidden">${list.map(d=>{const a=alloc[d.id]||{remaining:d.amount};return `<div class="debt-detail-row"><span>${escapeHtml(d.student_name)}</span><b>${a.remaining<=0?'✅ تسویه':fmtMoney(a.remaining)}</b></div>`;}).join('')}</div>`; }).join('') + `</div>`;
 }
 function renderPoolPaymentsView() {
   const payments = [...(db.pool_payments || [])].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
@@ -1089,11 +1185,13 @@ function renderSettingsTab() {
   <div class="card"><div class="card-header"><div class="card-title">💾 بکاپ</div></div><div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" onclick="downloadBackup()">بکاپ</button><button class="btn btn-warning btn-sm" onclick="openRestoreModal()">بازیابی</button></div></div>`;
 }
 function renderStudent() {
-  const stu = currentUser, heldSessions = db.sessions.filter(s=>s.status==='held').sort((a,b)=>b.date.localeCompare(a.date)), myRecords = db.records.filter(r=>r.student_id===stu.id);
+  const stu = currentUser;
+  const heldSessions = db.sessions.filter(s => s.status === 'held' && (s.scope !== 'private' || Number(s.student_id) === stu.id)).sort((a,b) => b.date.localeCompare(a.date));
+  const myRecords = db.records.filter(r => r.student_id === stu.id);
   const maxCredit = Math.max(10, Math.ceil(stu.credit || 0)), circ = 2 * Math.PI * 42, dashOffset = circ * (1 - Math.max(0, Math.min(1, (stu.credit || 0) / maxCredit)));
   app.innerHTML = `<div class="app"><header class="app-header"><div class="brand"><div class="brand-logo">${I.wave}</div><div class="brand-text"><h2>پنل شنا‌آموز</h2><p>${escapeHtml(stu.name)}</p></div></div><div style="display:flex;gap:8px;align-items:center">${themeIconBtn()}<button class="btn btn-ghost btn-icon" onclick="logout()">${I.logout}</button></div></header><div class="app-body"><div class="credit-hero"><div class="credit-ring"><svg viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}"/></svg><div class="inner"><div class="num">${fmtCredit(stu.credit)}</div><div class="unit">جلسه</div></div></div><div><h2>سلام ${escapeHtml(stu.name)} 👋</h2><button class="btn btn-primary btn-sm" style="margin-top:8px" onclick="renderStudentRenewalPolicy(true)">تمدید اعتبار</button></div></div><div class="tabs"><button class="tab ${studentTab==='home'?'active':''}" onclick="studentTab='home';renderStudent()">${I.home} خانه</button><button class="tab ${studentTab==='records'?'active':''}" onclick="studentTab='records';renderStudent()">${I.trophy} رکورد ۴ شنا</button></div><div id="studentContent"></div></div></div>`;
   const el = document.getElementById('studentContent');
-  if (studentTab === 'home') el.innerHTML = `<div class="card">${heldSessions.map(s=>{const att=db.attendance.find(a=>a.session_id===s.id&&a.student_id===stu.id);return `<div class="session-item"><div></div><div><h4>${dayTypeLabel(s.day_type)}</h4><p>${toFaDate(s.date)}</p></div><div>${att?.present?'<span class="session-status held">حاضر</span>':'<span class="session-status cancelled">غایب</span>'}</div></div>`;}).join('')}</div>`;
+  if (studentTab === 'home') el.innerHTML = `<div class="card">${heldSessions.map(s=>{const att=db.attendance.find(a=>a.session_id===s.id&&a.student_id===stu.id);return `<div class="session-item"><div></div><div><h4>${dayTypeLabel(s.day_type, s.scope)}</h4><p>${toFaDate(s.date)}</p></div><div>${att?.present?'<span class="session-status held">حاضر</span>':'<span class="session-status cancelled">غایب</span>'}</div></div>`;}).join('')}</div>`;
   else el.innerHTML = `<div class="card"><div class="stroke-cards">${STROKES.map(st=>{const dists=[...new Set(myRecords.filter(r=>r.stroke===st.key).map(r=>r.distance))].sort((a,b)=>a-b);return `<div class="stroke-card" style="--stroke-color:${st.color}"><div class="stroke-header"><div class="stroke-icon">${st.icon}</div><div class="stroke-name">${st.name}</div></div>${dists.map(d=>`<div class="stroke-best"><span>${d}m</span><span class="time">🏆 ${formatTime(bestTime(stu.id,st.key,d))}</span></div>`).join('')}</div>`;}).join('')}</div></div>`;
 }
 function openStudentModal(sid=null) {
@@ -1120,25 +1218,93 @@ function openAdjustModal(sid) {
     m.querySelector('#sub').onclick = () => apply(-1); m.querySelector('#add').onclick = () => apply(1);
   });
 }
-function openSessionModal() {
-  openModal(`<h3>ایجاد جلسه</h3><form id="sesForm"><div class="form-field"><label>تاریخ *</label>${jalaliDateInput('date', localDateISO())}</div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ایجاد</button></div></form>`, m => {
-    m.querySelector('#sesForm').onsubmit = e => { e.preventDefault(); const iso=jalaliToGregorian(new FormData(e.target).get('date')); if(!iso) return toast('تاریخ نامعتبر','error'); addSession(iso); closeModal(); renderCoach(); };
+function openSessionModal(preselectedStudentId = null) {
+  const students = db.users.filter(u => u.role === 'student').sort((a,b) => a.name.localeCompare(b.name, 'fa'));
+  const isPrivateDefault = Boolean(preselectedStudentId);
+  openModal(`<h3>ایجاد جلسه</h3><form id="sesForm"><div class="form-grid two"><div class="form-field"><label>نوع جلسه *</label><select name="scope" id="sesScope"><option value="group" ${!isPrivateDefault?'selected':''}>عمومی (همه شنا‌آموزان فعال)</option><option value="private" ${isPrivateDefault?'selected':''}>اختصاصی (تک‌نفره)</option></select></div><div class="form-field" id="sesStudentWrap" class="${!isPrivateDefault?'hidden':''}"><label>شنا‌آموز *</label><select name="student_id">${students.map(s=>`<option value="${s.id}" ${Number(preselectedStudentId)===s.id?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}</select></div><div class="form-field"><label>تاریخ *</label>${jalaliDateInput('date', localDateISO())}</div><div class="form-field" id="sesCreditWrap"><label>ارزش کسر اعتبار</label><input name="credit_value" type="number" step="0.5" min="0.5" value="1"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ایجاد</button></div></form>`, m => {
+    const scopeSel = m.querySelector('#sesScope');
+    const stuWrap = m.querySelector('#sesStudentWrap');
+    const credWrap = m.querySelector('#sesCreditWrap');
+    const syncFields = () => {
+      const priv = scopeSel.value === 'private';
+      stuWrap.classList.toggle('hidden', !priv);
+      credWrap.classList.toggle('hidden', !priv);
+    };
+    syncFields();
+    scopeSel.onchange = syncFields;
+    m.querySelector('#sesForm').onsubmit = e => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      const iso = jalaliToGregorian(f.get('date'));
+      if (!iso) return toast('تاریخ نامعتبر', 'error');
+      const scope = f.get('scope');
+      addSession(iso, scope, f.get('student_id'), f.get('credit_value'));
+      closeModal();
+      coachTab = 'sessions';
+      renderCoach();
+    };
   });
 }
 function openBulkSessionModal() {
-  openModal(`<h3>ایجاد گروهی</h3><form id="bulkForm"><div class="form-grid two"><div class="form-field"><label>از تاریخ *</label>${jalaliDateInput('from', localDateISO())}</div><div class="form-field"><label>تعداد *</label><input name="count" type="number" min="1" max="100" required value="10"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ایجاد</button></div></form>`, m => {
+  const students = db.users.filter(u => u.role === 'student').sort((a,b) => a.name.localeCompare(b.name, 'fa'));
+  openModal(`<h3>ایجاد گروهی / اختصاصی به تعداد دلخواه</h3><form id="bulkForm"><div class="form-grid two"><div class="form-field"><label>نوع جلسه *</label><select name="scope" id="bulkScope"><option value="group">عمومی (یکشنبه و چهارشنبه)</option><option value="private">اختصاصی (یک شنا‌آموز)</option></select></div><div class="form-field hidden" id="bulkStudentWrap"><label>شنا‌آموز *</label><select name="student_id">${students.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')}</select></div><div class="form-field"><label>از تاریخ *</label>${jalaliDateInput('from', localDateISO())}</div><div class="form-field"><label>تعداد *</label><input name="count" type="number" min="1" max="100" required value="10"></div><div class="form-field" id="bulkIntervalWrap"><label>فاصله روز (برای اختصاصی)</label><input name="interval_days" type="number" min="1" max="30" value="3"></div><div class="form-field" id="bulkCreditWrap"><label>ارزش کسر اعتبار</label><input name="credit_value" type="number" step="0.5" min="0.5" value="1"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ایجاد</button></div></form>`, m => {
+    const scopeSel = m.querySelector('#bulkScope');
+    const stuWrap = m.querySelector('#bulkStudentWrap');
+    const intWrap = m.querySelector('#bulkIntervalWrap');
+    const credWrap = m.querySelector('#bulkCreditWrap');
+    const syncFields = () => {
+      const priv = scopeSel.value === 'private';
+      stuWrap.classList.toggle('hidden', !priv);
+      intWrap.classList.toggle('hidden', !priv);
+      credWrap.classList.toggle('hidden', !priv);
+    };
+    syncFields();
+    scopeSel.onchange = syncFields;
     m.querySelector('#bulkForm').onsubmit = e => {
-      e.preventDefault(); const f=new FormData(e.target), fromIso=jalaliToGregorian(f.get('from')); if(!fromIso) return toast('تاریخ نامعتبر','error');
-      let cur=new Date(fromIso+'T12:00:00'), added=0, guard=0, target=Number(f.get('count'));
-      while(added<target && guard<400){ const wd=cur.getDay(); if(wd===0||wd===3){ const iso=localDateISO(cur); if(!db.sessions.find(s=>s.date===iso)){ const dt=wd===0?'sunday':'wednesday'; db.sessions.push({id:db.nextId++,date:iso,day_type:dt,credit_value:creditValue(dt),status:'scheduled',cancel_reason:''}); added++; } } cur.setDate(cur.getDate()+1); guard++; }
-      saveDB(); toast(`${added} جلسه ایجاد شد`,'success'); closeModal(); renderCoach();
+      e.preventDefault();
+      const f = new FormData(e.target), fromIso = jalaliToGregorian(f.get('from'));
+      if (!fromIso) return toast('تاریخ نامعتبر', 'error');
+      const scope = f.get('scope'), target = Number(f.get('count'));
+      let cur = new Date(fromIso + 'T12:00:00'), added = 0, guard = 0;
+      if (scope === 'private') {
+        const sid = Number(f.get('student_id'));
+        const stu = db.users.find(u => u.id === sid && u.role === 'student');
+        if (!stu) return toast('شنا‌آموز را انتخاب کنید', 'error');
+        const stepDays = Math.max(1, Number(f.get('interval_days')) || 3);
+        const cv = Math.max(0.5, Number(f.get('credit_value')) || 1);
+        while (added < target && guard < 400) {
+          const iso = localDateISO(cur);
+          if (!db.sessions.find(s => s.date === iso && s.scope === 'private' && Number(s.student_id) === sid)) {
+            db.sessions.push({ id: db.nextId++, date: iso, scope: 'private', student_id: sid, day_type: 'private', credit_value: cv, status: 'scheduled', cancel_reason: '' });
+            added++;
+          }
+          cur.setDate(cur.getDate() + stepDays);
+          guard++;
+        }
+      } else {
+        while (added < target && guard < 400) {
+          const wd = cur.getDay();
+          if (wd === 0 || wd === 3) {
+            const iso = localDateISO(cur);
+            if (!db.sessions.find(s => s.date === iso && s.scope !== 'private')) {
+              const dt = wd === 0 ? 'sunday' : 'wednesday';
+              db.sessions.push({ id: db.nextId++, date: iso, scope: 'group', student_id: null, day_type: dt, credit_value: creditValue(dt), status: 'scheduled', cancel_reason: '' });
+              added++;
+            }
+          }
+          cur.setDate(cur.getDate() + 1);
+          guard++;
+        }
+      }
+      saveDB(); toast(`${added} جلسه ایجاد شد`, 'success'); closeModal(); renderCoach();
     };
   });
 }
 function openAttendanceModal(sid) {
-  const students = db.users.filter(u => u.role === 'student' && u.active), existing = {};
+  const ses = db.sessions.find(s => s.id === sid);
+  const students = getSessionStudents(ses), existing = {};
   db.attendance.filter(a => a.session_id === sid).forEach(a => existing[a.student_id] = a.present);
-  openModal(`<h3>حضور و غیاب</h3><div id="attList">${students.map(s=>`<div class="attendance-row"><label><input type="checkbox" data-id="${s.id}" ${existing[s.id]?'checked':''}><span>${escapeHtml(s.name)}</span></label></div>`).join('')}</div><div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">انصراف</button><button class="btn btn-primary" onclick="saveAttendanceUI(${sid})">ذخیره</button></div>`);
+  openModal(`<h3>حضور و غیاب${ses?.scope === 'private' ? ' (جلسه اختصاصی)' : ''}</h3><div id="attList">${students.length === 0 ? '<div class="empty"><p>شنا‌آموزی برای این جلسه یافت نشد</p></div>' : students.map(s=>`<div class="attendance-row"><label><input type="checkbox" data-id="${s.id}" ${existing[s.id]?'checked':''}><span>${escapeHtml(s.name)}</span></label></div>`).join('')}</div><div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal()">انصراف</button><button class="btn btn-primary" onclick="saveAttendanceUI(${sid})">ذخیره</button></div>`);
 }
 function saveAttendanceUI(sid) { const items=[...document.querySelectorAll('#attList input[type=checkbox]')].map(c=>({student_id:Number(c.dataset.id),present:c.checked})); if(saveAttendance(sid,items)){closeModal();renderCoach();} }
 function openRecordModal() {
@@ -1197,3 +1363,5 @@ render();
 </script>
 </body>
 </html>
+
+```
