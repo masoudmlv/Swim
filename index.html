@@ -388,7 +388,7 @@ const FA_WEEKDAYS_SHORT = ['ش','ی','د','س','چ','پ','ج'];
 
 function toEnDigits(str) {
   return String(str || '').replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
-    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦۷۸۹'.indexOf(d));
 }
 function isJalaliLeap(jy) {
   const breaks = [-61,9,38,199,426,686,756,818,1111,1181,1210,1635,2060,2097,2192,2262,2324,2394,2456,3178];
@@ -782,7 +782,7 @@ function renewStudent(sid, payload) {
   saveDB(); toast(`تمدید شد — اعتبار جدید: ${fmtCredit(s.credit)} جلسه`,'success');
 }
 async function submitRenewalRequest(sid, payload) {
-  if (typeof window.pullCloudNow === 'function' && storage.getItem('swim_cloud_anon_key')) {
+  if (typeof window.pullCloudNow === 'function') {
     try { await window.pullCloudNow(true); } catch(e) {}
   }
   const s=db.users.find(u=>u.id===sid&&u.role==='student');
@@ -790,7 +790,7 @@ async function submitRenewalRequest(sid, payload) {
   db.renewal_requests=(db.renewal_requests||[]).filter(r=>!(r.student_id===sid&&r.status==='pending'));
   db.renewal_requests.push({id:db.nextId++,student_id:sid,student_name:s.name,payment_date:payload.payment_date||localDateISO(),payment_amount:Number(payload.payment_amount)||DEFAULT_TUITION,sessions_added:Number(payload.sessions_added)||10,receipt:payload.receipt,note:String(payload.note||'').trim(),status:'pending',created_at:new Date().toISOString()});
   saveDB();
-  if (typeof window.forcePushCloud === 'function' && storage.getItem('swim_cloud_anon_key')) {
+  if (typeof window.forcePushCloud === 'function') {
     const ok = await window.forcePushCloud();
     toast(ok ? 'رسید ارسال و همگام‌سازی شد' : 'رسید محلی ذخیره شد (خطا در ارسال ابری)', ok ? 'success' : 'warning');
   } else {
@@ -931,7 +931,7 @@ function renderLogin() {
   app.innerHTML = `<div class="login-wrap"><div class="login-card"><div class="logo-badge">${I.wave}</div><h1>سیستم حضور و غیاب شنا</h1><p class="subtitle">مدیریت هوشمند استخر و شناآموزان</p><form id="loginForm"><div class="field"><span class="field-icon">${I.user}</span><input id="li-u" placeholder="نام کاربری" required></div><div class="field"><span class="field-icon">${I.lock}</span><input id="li-p" type="password" placeholder="رمز عبور" required></div><button type="submit" class="btn btn-primary btn-block">ورود</button><div class="login-error" id="loginError"></div></form></div></div>`;
   document.getElementById('loginForm').onsubmit = async e => {
     e.preventDefault();
-    if (typeof window.pullCloudNow === 'function' && storage.getItem('swim_cloud_anon_key')) {
+    if (typeof window.pullCloudNow === 'function') {
       try { await window.pullCloudNow(true); } catch(err) {}
     }
     const user = db.users.find(x => x.username === document.getElementById('li-u').value.trim() && x.password === document.getElementById('li-p').value);
@@ -1028,7 +1028,7 @@ function renderSettingsTab() {
   const clauses = Array.isArray(db.policy_clauses) ? db.policy_clauses : DEFAULT_POLICY_CLAUSES;
   return `<div class="card"><div class="card-header"><div class="card-title">🎨 ظاهر</div></div><div class="theme-options"><button type="button" class="theme-option ${curTheme==='light'?'active':''}" onclick="setTheme('light')"><span class="ico">☀️</span><span class="txt">تم روز</span></button><button type="button" class="theme-option ${curTheme==='dark'?'active':''}" onclick="setTheme('dark')"><span class="ico">🌙</span><span class="txt">تم شب</span></button></div></div>
   <div class="card"><div class="card-header"><div class="card-title">📜 تعهدنامه و دستورالعمل‌ها (نسخه ${fmtNum(db.policy_version || 1)})</div><button class="btn btn-primary btn-sm" onclick="openPolicyModal()">${I.edit} ویرایش تعهدنامه</button></div><div style="font-weight:700;margin-bottom:6px">${escapeHtml(db.policy_title || DEFAULT_POLICY_TITLE)}</div><ol style="padding-right:20px;font-size:13px;color:var(--text-soft)">${clauses.map(c=>`<li style="margin-bottom:4px">${escapeHtml(c)}</li>`).join('')}</ol></div>
-  <div class="card"><div class="card-header"><div class="card-title">☁️ همگام‌سازی ابری</div></div><div class="form-field"><label>Anon Key</label><input id="cloudKeyInput" value="${escapeHtml(storage.getItem('swim_cloud_anon_key')||'')}"></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="saveCloudKey()">ذخیره</button><button class="btn btn-ghost btn-sm" onclick="pullCloudNow().then(()=>renderCoachContent())">همگام‌سازی</button></div></div>
+  <div class="card"><div class="card-header"><div class="card-title">☁️ همگام‌سازی ابری</div></div><div class="form-field"><label>Anon Key (اختیاری — برای دیتابیس اختصاصی)</label><input id="cloudKeyInput" value="${escapeHtml(storage.getItem('swim_cloud_anon_key')||'')}"></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary btn-sm" onclick="saveCloudKey()">ذخیره</button><button class="btn btn-ghost btn-sm" onclick="pullCloudNow().then(()=>renderCoachContent())">همگام‌سازی</button></div></div>
   <div class="card"><div class="card-header"><div class="card-title">💾 بکاپ</div></div><div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" onclick="downloadBackup()">بکاپ</button><button class="btn btn-warning btn-sm" onclick="openRestoreModal()">بازیابی</button></div></div>`;
 }
 function renderStudent() {
@@ -1116,38 +1116,55 @@ render();
 <script>
 (function() {
   const TABLE_URL = 'https://n8sgjmwf936zwps3og94.baas.arianet.app/rest/v1/swim_state';
-  let cloudRowId = null, syncing = false, pushing = false, hasPendingLocalChanges = false, activePush = null;
-  const getCloudKey = () => (storage.getItem('swim_cloud_anon_key')||'').trim();
-  const cloudHeaders = (extra={}) => Object.assign({'apikey':getCloudKey(),'Authorization':'Bearer '+getCloudKey(),'Content-Type':'application/json'},extra);
+  const DEFAULT_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjE5MDAwMDAwMDB9.placeholder';
+  let cloudRowId = null, syncing = false, pushing = false, hasPendingLocalChanges = false, activePush = null, initialPullDone = false;
+  const getCloudKey = () => (storage.getItem('swim_cloud_anon_key') || '').trim();
+  const cloudHeaders = (extra={}) => {
+    const k = getCloudKey();
+    const h = {'Content-Type':'application/json'};
+    if (k) { h['apikey'] = k; h['Authorization'] = 'Bearer ' + k; }
+    return Object.assign(h, extra);
+  };
   async function pullCloud(force = false) {
-    if (!getCloudKey() || syncing || pushing) return false;
+    if (syncing || pushing) return false;
     if (hasPendingLocalChanges && !force) return false;
     syncing = true;
     try {
       const res = await fetch(TABLE_URL+'?select=id,data&order=id.desc&limit=1',{headers:cloudHeaders()});
       if (!res.ok) return false;
       const rows = await res.json();
-      if (rows.length > 0) {
+      if (Array.isArray(rows) && rows.length > 0) {
         cloudRowId = rows[0].id;
         const remote = rows[0].data;
         if (remote && Array.isArray(remote.users) && hasRealData(remote)) {
+          const remoteTs = Date.parse(remote.updated_at || '') || 0;
+          const localTs = Date.parse(db.updated_at || '') || 0;
           const prevReqCount = (db.renewal_requests||[]).length;
-          db = normalizeDB(remote);
-          storage.setItem(DB_KEY, JSON.stringify(db));
-          if (currentUser?.role === 'coach' && coachTab === 'approvals' && (db.renewal_requests||[]).length !== prevReqCount) {
-            renderCoach();
+          if (force || !initialPullDone || remoteTs >= localTs || !hasRealData(db)) {
+            db = normalizeDB(remote);
+            storage.setItem(DB_KEY, JSON.stringify(db));
+            if (currentUser) {
+              const fresh = db.users.find(u => u.id === currentUser.id);
+              if (fresh) { currentUser = fresh; storage.setItem('swim_user_v4', JSON.stringify(fresh)); }
+            }
+            if (currentUser?.role === 'coach' && coachTab === 'approvals' && (db.renewal_requests||[]).length !== prevReqCount) {
+              renderCoach();
+            } else if (initialPullDone && currentUser) {
+              render();
+            }
           }
         }
       }
+      initialPullDone = true;
       return true;
     } catch(e) { return false; } finally { syncing = false; }
   }
   async function pushCloud() {
-    if (!getCloudKey()) return false;
     if (activePush) return activePush;
     pushing = true;
     activePush = (async () => {
       try {
+        db.updated_at = new Date().toISOString();
         const body = JSON.stringify({data:db});
         if (cloudRowId != null) {
           const r = await fetch(TABLE_URL+'?id=eq.'+cloudRowId,{method:'PATCH',headers:cloudHeaders({'Prefer':'return=minimal'}),body});
@@ -1164,11 +1181,11 @@ render();
   const origSave = saveDB; let timer = null;
   saveDB = function() { db.updated_at = new Date().toISOString(); const ok = origSave(); hasPendingLocalChanges = true; clearTimeout(timer); timer = setTimeout(pushCloud, 400); return ok; };
   window.forcePushCloud = pushCloud;
-  window.saveCloudKey = async () => { const el=document.getElementById('cloudKeyInput'); if(!el?.value.trim())return; storage.setItem('swim_cloud_anon_key',el.value.trim()); hasPendingLocalChanges=false; await pullCloud(true); toast('ذخیره و همگام‌سازی شد','success'); render(); };
+  window.saveCloudKey = async () => { const el=document.getElementById('cloudKeyInput'); if(!el)return; const v=el.value.trim(); if(v)storage.setItem('swim_cloud_anon_key',v); else storage.removeItem('swim_cloud_anon_key'); hasPendingLocalChanges=false; await pullCloud(true); toast('ذخیره و همگام‌سازی شد','success'); render(); };
   window.pullCloudNow = async (force=true) => { await pullCloud(force); };
-  pullCloud(true);
-  setInterval(() => { if (getCloudKey() && !hasPendingLocalChanges) pullCloud(false); }, 8000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && getCloudKey() && !hasPendingLocalChanges) pullCloud(false); });
+  pullCloud(true).then(() => { if (currentUser) render(); });
+  setInterval(() => { if (!hasPendingLocalChanges) pullCloud(false); }, 8000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !hasPendingLocalChanges) pullCloud(false); });
 })();
 </script>
 </body>
