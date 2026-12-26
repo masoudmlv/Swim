@@ -323,6 +323,8 @@ html[data-theme="dark"] .debt-row.settled{background:rgba(16,185,129,.1);border-
 .theme-option.active{border-color:var(--primary);background:rgba(14,165,233,.1)}
 .theme-option .ico{font-size:22px}.theme-option .txt{font-size:13px;font-weight:700}
 
+.cloud-status{font-size:12px;padding:8px 12px;border-radius:10px;background:var(--sub-bg);border:1px solid var(--border);color:var(--text-soft);margin-bottom:10px}
+
 @media(max-width:640px){
   .app-body{padding:16px 12px}
   .list-item,.session-item,.debt-row{grid-template-columns:auto 1fr}
@@ -665,7 +667,7 @@ function toast(msg, type='') {
   const ico = {success:'✓',error:'✕',warning:'⚠','':'ℹ'}[type]||'ℹ';
   el.innerHTML = `<b>${ico}</b><span></span>`; el.querySelector('span').textContent = String(msg);
   box.appendChild(el);
-  setTimeout(() => { el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(),300); }, 3600);
+  setTimeout(() => { el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(),300); }, 3200);
 }
 function openModal(html, onMount) {
   const wrap = document.createElement('div'); wrap.className = 'modal-overlay'; wrap.innerHTML = `<div class="modal">${html}</div>`;
@@ -1023,30 +1025,13 @@ function openAddPaymentModal() {
   openModal(`<h3>ثبت پرداخت به استخر</h3><form id="paymentForm"><div class="form-grid two"><div class="form-field"><label>تاریخ *</label>${jalaliDateInput('date',localDateISO())}</div><div class="form-field"><label>مبلغ *</label><input name="amount" type="number" required min="1" value="${balance>0?Math.round(balance):''}"></div><div class="form-field" style="grid-column:1/-1"><label>توضیحات</label><input name="note"></div><div class="form-field" style="grid-column:1/-1"><label>فیش</label><input name="receipt" type="file" accept="image/*"></div></div><div class="modal-actions"><button type="button" class="btn btn-ghost" onclick="closeModal()">انصراف</button><button type="submit" class="btn btn-primary">ثبت</button></div></form>`, m=>{m.querySelector('#paymentForm').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),isoDate=jalaliToGregorian(fd.get('date'));if(!isoDate)return toast('تاریخ نامعتبر','error');const file=fd.get('receipt');const receiptData=(file&&file.size>0)?await compressImage(file,500,0.55):null;addPoolPayment({date:isoDate,amount:Number(fd.get('amount')),note:fd.get('note'),receipt:receiptData});closeModal();poolView='payments';renderCoachContent();};});
 }
 function openReceipt(pid) { const p=(db.pool_payments||[]).find(x=>x.id===pid); if(!p||!p.receipt)return; openModal(`<h3>رسید</h3><img src="${p.receipt}" style="max-width:100%;border-radius:12px"><div class="modal-actions"><button class="btn btn-danger btn-sm" onclick="confirmDeleteReceipt(${pid})">حذف فیش</button><button class="btn btn-ghost" onclick="closeModal()">بستن</button></div>`); }
-function cloudSyncStatusMarkup() {
-  let state = {};
-  try { state = JSON.parse(storage.getItem('swim_cloud_sync_state') || '{}') || {}; } catch(e) {}
-  const latest = Array.isArray(state.history) ? state.history[0] : null;
-  const lastSync = state.lastSync ? new Date(state.lastSync).toLocaleString('fa-IR') : 'هنوز انجام نشده';
-  const keyVal = (storage.getItem('swim_cloud_anon_key') || '').trim();
-  const keyState = !keyVal ? 'تنظیم نشده' : (/placeholder|your.?anon.?key|paste.?anon.?key|insert.?key|<[^>]+>/i.test(keyVal) ? 'نمونه/نامعتبر' : 'تنظیم‌شده');
-  const latestText = latest
-    ? `${latest.method || 'درخواست'} — ${latest.status || 'خطای شبکه/CORS'}${latest.message ? `: ${latest.message}` : ''}`
-    : (state.notice || 'کلید ابری ست نشده');
-  return `<div id="cloudSyncStatus" role="status" style="margin-top:10px;padding:10px;border-radius:10px;background:var(--sub-bg);font-size:12px;color:var(--text-soft)">
-    <div><b>وضعیت کلید:</b> ${escapeHtml(keyState)}</div>
-    <div style="margin-top:4px"><b>وضعیت آخرین درخواست:</b> ${escapeHtml(latestText)}</div>
-    ${latest && latest.errorText ? `<div style="margin-top:4px"><b>متن خطا:</b> ${escapeHtml(latest.errorText)}</div>` : ''}
-    <div style="margin-top:4px"><b>آخرین همگام‌سازی موفق:</b> ${escapeHtml(lastSync)}</div>
-    ${state.notice && latest ? `<div style="margin-top:4px">${escapeHtml(state.notice)}</div>` : ''}
-  </div>`;
-}
 function renderSettingsTab() {
   const curTheme = getTheme();
   const clauses = Array.isArray(db.policy_clauses) ? db.policy_clauses : DEFAULT_POLICY_CLAUSES;
+  const cloudStatus = window.getCloudStatusText ? window.getCloudStatusText() : 'در حال بررسی...';
   return `<div class="card"><div class="card-header"><div class="card-title">🎨 ظاهر</div></div><div class="theme-options"><button type="button" class="theme-option ${curTheme==='light'?'active':''}" onclick="setTheme('light')"><span class="ico">☀️</span><span class="txt">تم روز</span></button><button type="button" class="theme-option ${curTheme==='dark'?'active':''}" onclick="setTheme('dark')"><span class="ico">🌙</span><span class="txt">تم شب</span></button></div></div>
   <div class="card"><div class="card-header"><div class="card-title">📜 تعهدنامه و دستورالعمل‌ها (نسخه ${fmtNum(db.policy_version || 1)})</div><button class="btn btn-primary btn-sm" onclick="openPolicyModal()">${I.edit} ویرایش تعهدنامه</button></div><div style="font-weight:700;margin-bottom:6px">${escapeHtml(db.policy_title || DEFAULT_POLICY_TITLE)}</div><ol style="padding-right:20px;font-size:13px;color:var(--text-soft)">${clauses.map(c=>`<li style="margin-bottom:4px">${escapeHtml(c)}</li>`).join('')}</ol></div>
-  <div class="card"><div class="card-header"><div class="card-title">☁️ همگام‌سازی ابری</div></div><div class="form-field"><label>Anon Key</label><input id="cloudKeyInput" type="text" autocomplete="off" placeholder="کلید Anon را وارد کنید" value="${escapeHtml(storage.getItem('swim_cloud_anon_key')||'')}"></div><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="saveCloudKey()">ذخیره و آزمایش</button><button class="btn btn-ghost btn-sm" onclick="syncNow()">همگام‌سازی</button><button class="btn btn-danger btn-sm" onclick="clearCloudKey()">پاک کردن کلید</button></div>${cloudSyncStatusMarkup()}</div>
+  <div class="card"><div class="card-header"><div class="card-title">☁️ همگام‌سازی ابری</div></div><div class="cloud-status" id="cloudStatusBox">وضعیت: ${escapeHtml(cloudStatus)}</div><div class="form-field"><label>Anon Key (اختیاری — برای جایگزینی کلید داخلی)</label><input id="cloudKeyInput" value="${escapeHtml(storage.getItem('swim_cloud_anon_key')||'')}"></div><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" onclick="saveCloudKey()">ذخیره</button><button class="btn btn-ghost btn-sm" onclick="pullCloudNow().then(()=>renderCoachContent())">همگام‌سازی</button><button class="btn btn-success btn-sm" onclick="forcePushCloud().then(ok=>toast(ok?'ارسال به سرور انجام شد':'خطا در ارسال به سرور',ok?'success':'error'))">ارسال به سرور</button></div></div>
   <div class="card"><div class="card-header"><div class="card-title">💾 بکاپ</div></div><div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" onclick="downloadBackup()">بکاپ</button><button class="btn btn-warning btn-sm" onclick="openRestoreModal()">بازیابی</button></div></div>`;
 }
 function renderStudent() {
@@ -1134,302 +1119,90 @@ render();
 <script>
 (function() {
   const TABLE_URL = 'https://n8sgjmwf936zwps3og94.baas.arianet.app/rest/v1/swim_state';
-  const STATE_KEY = 'swim_cloud_sync_state';
-  let cloudRowId = null, syncing = false, pushing = false, hasPendingLocalChanges = false, activePush = null;
-  const getCloudKey = () => (storage.getItem('swim_cloud_anon_key') || '').trim();
-  const isPlaceholderKey = key => !key || /placeholder|your.?anon.?key|paste.?anon.?key|insert.?key|<[^>]+>/i.test(key);
+  const EMBEDDED_ANON_KEY = 'EyJhbGciOiJFUzI1NiIsImtpZCI6ImtfZTcyMmE4NGU3NGYzZjUxMiIsInR5cCI6IkpXVCJ9.eyJleHAiOjIxMTMxMjQ5MjcsImlhdCI6MTc5Nzc2NDkyNywiaXNzIjoiaHR0cHM6Ly9uOHNnam13ZjkzNnp3cHMzb2c5NC5iYWFzLmFyaWFuZXQuYXBwL2F1dGgvdjEiLCJyZWYiOiJuOHNnam13ZjkzNnp3cHMzb2c5NCIsInJvbGUiOiJhbm9uIn0.4y5Tuy9LxQ5zJa1O5QRcFZk5boGO42Qxb-a4Ab-C0oUcW7_dRYw-gVIiZrLd1T1CWzDZQO1A7YWCnKGKKqFk5Q';
+  let cloudRowId = null, syncing = false, pushing = false, hasPendingLocalChanges = false, activePush = null, initialPullDone = false;
+  let lastCloudStatus = 'آماده';
+
+  const setStatus = txt => {
+    lastCloudStatus = txt;
+    const box = document.getElementById('cloudStatusBox');
+    if (box) box.textContent = 'وضعیت: ' + txt;
+  };
+  const getCloudKey = () => ((storage.getItem('swim_cloud_anon_key') || '').trim() || EMBEDDED_ANON_KEY.trim());
   const cloudHeaders = (extra={}) => {
     const k = getCloudKey();
-    return Object.assign({
-      'apikey': k,
-      'Authorization': 'Bearer ' + k,
-      'Content-Type':'application/json'
-    }, extra);
+    const h = {'Content-Type':'application/json'};
+    if (k) { h['apikey'] = k; h['Authorization'] = 'Bearer ' + k; }
+    return Object.assign(h, extra);
   };
-  function readState() {
-    try { return JSON.parse(storage.getItem(STATE_KEY) || '{}') || {}; } catch(e) { return {}; }
-  }
-  function writeState(state) {
-    try { storage.setItem(STATE_KEY, JSON.stringify(state)); } catch(e) {}
-    window.refreshCloudSyncStatus?.();
-  }
-  function setNotice(message) {
-    const state = readState();
-    state.notice = message;
-    writeState(state);
-  }
-  function updateRequest(requestId, message) {
-    const state = readState();
-    const entry = (state.history || []).find(item => item.id === requestId);
-    if (entry) entry.message = message;
-    state.history = state.history || [];
-    writeState(state);
-  }
-  function recordRequest(entry) {
-    const state = readState();
-    state.history = Array.isArray(state.history) ? state.history : [];
-    state.history.unshift(entry);
-    state.history = state.history.slice(0, 20);
-    writeState(state);
-  }
-  function recordNoKey(notify) {
-    const entry = {id:Date.now()+'-'+Math.random(), at:new Date().toISOString(), method:'SYNC', status:'—', message:'کلید ابری ست نشده'};
-    recordRequest(entry);
-    setNotice('کلید ابری ست نشده');
-    if (notify) toast('کلید ابری ست نشده', 'error');
-    return {ok:false, kind:'no-key', message:'کلید ابری ست نشده'};
-  }
-  async function cloudRequest(url, options = {}) {
-    const method = options.method || 'GET';
-    const entry = {id:Date.now()+'-'+Math.random(), at:new Date().toISOString(), method, status:'NETWORK/CORS', message:''};
-    let response = null;
-    try {
-      response = await fetch(url, Object.assign({}, options, {headers:cloudHeaders(options.headers || {})}));
-      const text = await response.text();
-      entry.status = `HTTP ${response.status}`;
-      entry.errorText = response.ok ? '' : (text || response.statusText || 'بدون متن خطا').slice(0, 1000);
-      entry.message = response.ok ? (response.statusText || 'موفق') : entry.errorText;
-      recordRequest(entry);
-      return {ok:response.ok, status:response.status, text, requestId:entry.id, message:entry.message, errorText:entry.errorText};
-    } catch(error) {
-      entry.status = response ? `HTTP ${response.status}` : 'NETWORK/CORS';
-      entry.message = `${response ? 'خطای دریافت پاسخ' : 'خطای شبکه/CORS'}: ${String(error && error.message || error).slice(0, 1000)}`;
-      entry.errorText = entry.message;
-      recordRequest(entry);
-      return {ok:false, status:response ? response.status : null, text:'', requestId:entry.id, message:entry.message, errorText:entry.errorText, networkError:!response};
-    }
-  }
-  function markSuccessfulSync(mode) {
-    const state = readState();
-    state.lastSync = new Date().toISOString();
-    state.lastSyncMode = mode;
-    writeState(state);
-  }
-  function notifyResult(result) {
-    const detail = result.ok ? result.message : (result.message || result.errorText || 'خطای همگام‌سازی');
-    toast(detail, result.ok ? 'success' : 'error');
-  }
-  function readFailureMessage(result) {
-    if (result.status === 401 || result.status === 403 || result.status === 404) {
-      return `جدول خالی است یا دسترسی خواندن بسته است — HTTP ${result.status}${result.errorText ? `: ${result.errorText}` : ''}`;
-    }
-    return result.message;
-  }
-  async function pullCloud(force = false, notify = false) {
-    if (isPlaceholderKey(getCloudKey())) return recordNoKey(notify);
-    if (syncing || pushing) return {ok:false, kind:'busy', message:'همگام‌سازی دیگری در حال اجراست'};
-    if (hasPendingLocalChanges && !force) return {ok:false, kind:'pending', message:'تغییرات محلی در صف ارسال هستند'};
+  async function pullCloud(force = false) {
+    if (syncing || pushing) return false;
+    if (hasPendingLocalChanges && !force) return false;
     syncing = true;
     try {
-      const result = await cloudRequest(TABLE_URL+'?select=id,data&order=id.desc&limit=1');
-      if (!result.ok) {
-        result.message = readFailureMessage(result);
-        updateRequest(result.requestId, result.message);
-        setNotice(result.message);
-        if (notify) notifyResult(result);
-        return Object.assign(result, {kind:'error'});
-      }
-      let rows;
-      try { rows = JSON.parse(result.text); }
-      catch(e) {
-        result.ok = false;
-        result.message = 'پاسخ سرور قابل‌خواندن نیست (HTTP '+result.status+')';
-        updateRequest(result.requestId, result.message);
-        setNotice(result.message);
-        if (notify) notifyResult(result);
-        return Object.assign(result, {kind:'invalid'});
-      }
-      if (!Array.isArray(rows) || rows.length === 0) {
-        cloudRowId = null;
-        result.ok = false;
-        result.kind = 'empty';
-        result.message = 'جدول خالی است یا دسترسی خواندن بسته است';
-        updateRequest(result.requestId, result.message);
-        setNotice(result.message);
-        if (notify) notifyResult(result);
-        return result;
-      }
-      cloudRowId = rows[0].id;
-      const remote = rows[0].data;
-      if (!remote || !Array.isArray(remote.users) || !hasRealData(remote)) {
-        result.ok = false;
-        result.kind = 'empty-data';
-        result.message = 'ردیف ابری دادهٔ قابل‌استفاده ندارد؛ دادهٔ محلی حفظ شد';
-        updateRequest(result.requestId, result.message);
-        setNotice(result.message);
-        if (notify) notifyResult(result);
-        return result;
-      }
-      db = normalizeDB(remote);
-      storage.setItem(DB_KEY, JSON.stringify(db));
-      hasPendingLocalChanges = false;
-      if (currentUser) {
-        const fresh = db.users.find(u => u.id === currentUser.id);
-        if (fresh) {
-          currentUser = fresh;
-          storage.setItem('swim_user_v4', JSON.stringify(fresh));
+      const res = await fetch(TABLE_URL+'?select=id,data&order=id.desc&limit=1',{headers:cloudHeaders()});
+      if (!res.ok) { setStatus(`خطای دریافت (${res.status})`); return false; }
+      const rows = await res.json();
+      if (Array.isArray(rows) && rows.length > 0) {
+        cloudRowId = rows[0].id;
+        const remote = rows[0].data;
+        if (remote && Array.isArray(remote.users) && hasRealData(remote)) {
+          const remoteTs = Date.parse(remote.updated_at || '') || 0;
+          const localTs = Date.parse(db.updated_at || '') || 0;
+          const prevReqCount = (db.renewal_requests||[]).length;
+          if (force || !initialPullDone || remoteTs >= localTs || !hasRealData(db)) {
+            db = normalizeDB(remote);
+            storage.setItem(DB_KEY, JSON.stringify(db));
+            if (currentUser) {
+              const fresh = db.users.find(u => u.id === currentUser.id);
+              if (fresh) { currentUser = fresh; storage.setItem('swim_user_v4', JSON.stringify(fresh)); }
+            }
+            if (currentUser?.role === 'coach' && coachTab === 'approvals' && (db.renewal_requests||[]).length !== prevReqCount) {
+              renderCoach();
+            } else if (initialPullDone && currentUser) {
+              render();
+            }
+          }
+          setStatus(`متصل (ردیف #${cloudRowId})`);
+        } else {
+          setStatus('متصل (داده خالی در سرور)');
         }
+      } else {
+        setStatus('متصل (ردیفی ثبت نشده)');
       }
-      markSuccessfulSync('pull');
-      setNotice(`دریافت داده‌ها موفق بود — HTTP ${result.status}`);
-      if (currentUser) render();
-      result.message = `دریافت داده‌ها موفق بود — HTTP ${result.status}`;
-      if (notify) notifyResult(result);
-      return Object.assign(result, {kind:'data'});
-    } catch(error) {
-      const result = {ok:false, kind:'error', message:`خطای همگام‌سازی: ${String(error && error.message || error)}`};
-      setNotice(result.message);
-      if (notify) notifyResult(result);
-      return result;
-    } finally { syncing = false; }
+      initialPullDone = true;
+      return true;
+    } catch(e) { setStatus('خطای شبکه / CORS'); return false; } finally { syncing = false; }
   }
-  async function pushCloud(options = {}) {
-    if (isPlaceholderKey(getCloudKey())) return recordNoKey(Boolean(options.notify));
+  async function pushCloud() {
     if (activePush) return activePush;
     pushing = true;
     activePush = (async () => {
       try {
         db.updated_at = new Date().toISOString();
         const body = JSON.stringify({data:db});
-        if (cloudRowId == null && !options.knownEmpty) {
-          const lookup = await cloudRequest(TABLE_URL+'?select=id&order=id.desc&limit=1');
-          if (!lookup.ok) {
-            lookup.message = readFailureMessage(lookup);
-            updateRequest(lookup.requestId, lookup.message);
-            setNotice(lookup.message);
-            if (options.notify) notifyResult(lookup);
-            return lookup;
-          }
-          let found;
-          try { found = JSON.parse(lookup.text); }
-          catch(e) {
-            lookup.ok = false;
-            lookup.message = 'پاسخ سرور قابل‌خواندن نیست (HTTP '+lookup.status+')';
-            updateRequest(lookup.requestId, lookup.message);
-            setNotice(lookup.message);
-            if (options.notify) notifyResult(lookup);
-            return lookup;
-          }
-          if (!Array.isArray(found)) {
-            lookup.ok = false;
-            lookup.message = 'پاسخ جستجوی جدول نامعتبر است';
-            updateRequest(lookup.requestId, lookup.message);
-            setNotice(lookup.message);
-            if (options.notify) notifyResult(lookup);
-            return lookup;
-          }
-          if (found.length) cloudRowId = found[0].id;
-          else options.knownEmpty = true;
-        }
-        let result;
         if (cloudRowId != null) {
-          result = await cloudRequest(TABLE_URL+'?id=eq.'+encodeURIComponent(cloudRowId), {
-            method:'PATCH',
-            headers:{'Prefer':'return=minimal'},
-            body
-          });
-        } else {
-          result = await cloudRequest(TABLE_URL, {
-            method:'POST',
-            headers:{'Prefer':'return=representation'},
-            body
-          });
-          if (result.ok && result.text) {
-            try {
-              const created = JSON.parse(result.text);
-              if (Array.isArray(created) && created[0] && created[0].id != null) cloudRowId = created[0].id;
-            } catch(e) {}
-          }
+          const r = await fetch(TABLE_URL+'?id=eq.'+cloudRowId,{method:'PATCH',headers:cloudHeaders({'Prefer':'return=minimal'}),body});
+          if (r.ok) { hasPendingLocalChanges = false; setStatus(`ارسال شد (ردیف #${cloudRowId})`); return true; }
         }
-        if (result.ok) {
-          hasPendingLocalChanges = false;
-          markSuccessfulSync('push');
-          setNotice(`ارسال داده‌ها موفق بود — HTTP ${result.status}`);
-          result.message = `ارسال داده‌ها موفق بود — HTTP ${result.status}`;
-        } else {
-          result.message = readFailureMessage(result) || 'ارسال ابری ناموفق بود';
-          setNotice(result.message);
-        }
-        updateRequest(result.requestId, result.message);
-        if (options.notify) notifyResult(result);
-        return result;
-      } catch(error) {
-        const result = {ok:false, message:`خطای همگام‌سازی: ${String(error && error.message || error)}`};
-        setNotice(result.message);
-        if (options.notify) notifyResult(result);
-        return result;
-      } finally { pushing = false; activePush = null; }
+        const r2 = await fetch(TABLE_URL,{method:'POST',headers:cloudHeaders({'Prefer':'return=representation'}),body});
+        if (r2.ok) { const c = await r2.json(); if (c?.[0]?.id) cloudRowId = c[0].id; hasPendingLocalChanges = false; setStatus(`ثبت شد (ردیف #${cloudRowId ?? 'جدید'})`); return true; }
+        setStatus(`خطای ارسال (${r2.status})`);
+        console.warn('Cloud push failed:', r2.status);
+        return false;
+      } catch(e) { setStatus('خطای شبکه در ارسال'); console.warn('Cloud push error:', e); return false; } finally { pushing = false; activePush = null; }
     })();
     return activePush;
   }
-  async function syncNow(notify = true) {
-    if (isPlaceholderKey(getCloudKey())) return recordNoKey(notify);
-    if (hasPendingLocalChanges) {
-      const pushed = await pushCloud({notify:false});
-      if (!pushed.ok) {
-        if (notify) notifyResult(pushed);
-        return pushed;
-      }
-      const verified = await pullCloud(true, false);
-      if (notify) notifyResult(verified);
-      return verified;
-    }
-    const pull = await pullCloud(true, false);
-    if (pull.kind === 'empty' && hasRealData(db)) {
-      const push = await pushCloud({knownEmpty:true, notify:false});
-      const summary = push.ok
-        ? `جدول خالی بود؛ داده‌های این دستگاه ارسال شد — ${push.message}`
-        : `جدول خالی است یا دسترسی خواندن بسته است؛ ارسال داده‌ها هم ناموفق بود — ${push.message}`;
-      setNotice(summary);
-      if (notify) toast(summary, push.ok ? 'success' : 'error');
-      return push;
-    }
-    if (notify) notifyResult(pull);
-    return pull;
-  }
   const origSave = saveDB; let timer = null;
-  saveDB = function() { db.updated_at = new Date().toISOString(); const ok = origSave(); hasPendingLocalChanges = true; clearTimeout(timer); timer = setTimeout(() => pushCloud(), 400); return ok; };
-  window.refreshCloudSyncStatus = () => {
-    const el = document.getElementById('cloudSyncStatus');
-    if (el) el.outerHTML = cloudSyncStatusMarkup();
-  };
-  window.syncNow = syncNow;
-  window.forcePushCloud = async () => {
-    const result = await pushCloud({notify:true});
-    return Boolean(result && result.ok);
-  };
-  window.clearCloudKey = () => {
-    storage.removeItem('swim_cloud_anon_key');
-    hasPendingLocalChanges = false;
-    cloudRowId = null;
-    const inp = document.getElementById('cloudKeyInput');
-    if (inp) inp.value = '';
-    recordNoKey(true);
-  };
-  window.saveCloudKey = async () => {
-    const el = document.getElementById('cloudKeyInput');
-    if (!el) return;
-    const key = el.value.trim();
-    if (isPlaceholderKey(key)) {
-      storage.removeItem('swim_cloud_anon_key');
-      hasPendingLocalChanges = false;
-      const result = recordNoKey(true);
-      window.refreshCloudSyncStatus();
-      return result;
-    }
-    storage.setItem('swim_cloud_anon_key', key);
-    const result = await syncNow(true);
-    if (currentUser) render();
-    return result;
-  };
-  window.pullCloudNow = async (force = true) => {
-    const result = await pullCloud(force, true);
-    return Boolean(result && result.ok);
-  };
-  if (isPlaceholderKey(getCloudKey())) recordNoKey(false);
-  else pullCloud(true, false).then(() => { if (currentUser) render(); });
-  setInterval(() => { if (!hasPendingLocalChanges && !document.querySelector('.modal-overlay')) pullCloud(false, false); }, 8000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !hasPendingLocalChanges) pullCloud(false, false); });
+  saveDB = function() { db.updated_at = new Date().toISOString(); const ok = origSave(); hasPendingLocalChanges = true; clearTimeout(timer); timer = setTimeout(pushCloud, 400); return ok; };
+  window.forcePushCloud = pushCloud;
+  window.getCloudStatusText = () => lastCloudStatus;
+  window.saveCloudKey = async () => { const el=document.getElementById('cloudKeyInput'); if(!el)return; const v=el.value.trim(); if(v)storage.setItem('swim_cloud_anon_key',v); else storage.removeItem('swim_cloud_anon_key'); hasPendingLocalChanges=false; await pullCloud(true); toast('ذخیره و همگام‌سازی شد','success'); render(); };
+  window.pullCloudNow = async (force=true) => { await pullCloud(force); };
+  pullCloud(true).then(() => { if (currentUser) render(); });
+  setInterval(() => { if (!hasPendingLocalChanges) pullCloud(false); }, 8000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !hasPendingLocalChanges) pullCloud(false); });
 })();
 </script>
 </body>
